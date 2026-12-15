@@ -1,0 +1,500 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { jogo, palco, aplicarOpcoes, iniciarLoop, salvarAgora, jogadorNovo } from '../app';
+  import { ui, toast, mostrarBanner } from './ui.svelte';
+  import { fmt, fmtTempo } from '../core/formatar';
+  import { planetaDef } from '../data/planetas';
+  import { CONQUISTAS } from '../data/conquistas';
+  import { sons } from '../audio/sons';
+  import { regrasOffline } from '../core/economia';
+  import Hud from './Hud.svelte';
+  import Loja from './Loja.svelte';
+  import Horizonte from './Horizonte.svelte';
+  import Modal from './Modal.svelte';
+  import Conquistas from './Conquistas.svelte';
+  import Estatisticas from './Estatisticas.svelte';
+  import Opcoes from './Opcoes.svelte';
+  import Noticias from './Noticias.svelte';
+  import Mapa from './Mapa.svelte';
+  import Debug from './Debug.svelte';
+  import Agentes from './Agentes.svelte';
+  import Zerou from './Zerou.svelte';
+  import { nivel } from '../core/estado';
+  import Icone from './Icone.svelte';
+
+  let host: HTMLDivElement;
+  let pronto = $state(false);
+
+  const v = $derived.by(() => {
+    ui.t;
+    const e = jogo.estado;
+    return {
+      noHorizonte: e.noHorizonte,
+      colapsos: e.colapsos,
+      cliques: e.stats.cliquesVida,
+      ganho: jogo.ganhoColapso(),
+      planeta: planetaDef(e.planeta),
+      podePrevia: e.planetaMaxVida >= 5 || e.colapsos > 0,
+      centro: pronto ? palco.centroTela() : null,
+      debug: e.opcoes.debug,
+      agentes: nivel(e, 'agentes') > 0 || nivel(e, 'gerente') > 0,
+    };
+  });
+
+  function aplicarCorPlaneta(indice: number) {
+    const def = planetaDef(indice);
+    const raiz = document.documentElement.style;
+    raiz.setProperty('--destaque', def.corDestaque);
+    raiz.setProperty('--fundo-planeta', def.corFundo);
+  }
+
+  onMount(() => {
+    const desligar: Array<() => void> = [];
+    (async () => {
+      if (new URLSearchParams(location.search).has('debug')) jogo.estado.opcoes.debug = true;
+      aplicarOpcoes();
+      aplicarCorPlaneta(jogo.estado.planeta);
+      const offline = jogo.aplicarOffline();
+      await palco.iniciar(host, jogo);
+      pronto = true;
+      iniciarLoop(() => ui.t++);
+      if (offline.ganho > 0 && offline.segundos > 60) {
+        ui.offline = offline;
+        ui.modal = 'offline';
+      }
+    })();
+
+    const ev = jogo.eventos;
+    desligar.push(
+      ev.on('planeta', ({ indice }) => {
+        aplicarCorPlaneta(indice);
+        if (ui.animando) return;
+        const def = planetaDef(indice);
+        mostrarBanner({ titulo: def.nome, sub: `Planeta ${indice}`, texto: def.novidade, cor: def.corDestaque });
+        salvarAgora();
+      }),
+      ev.on('conquista', ({ id }) => {
+        const c = CONQUISTAS.find((x) => x.id === id);
+        if (c) toast({ icone: c.icone, titulo: `Conquista: ${c.nome}`, texto: c.descricao, cor: 'var(--dourado)' });
+      }),
+      ev.on('ovniCapturado', ({ recompensa, pequeno }) => {
+        if (pequeno) return;
+        const texto =
+          recompensa.tipo === 'energia'
+            ? `Você ganhou ${fmt(recompensa.valor)} de energia.`
+            : recompensa.tipo === 'producao'
+              ? `Produção ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s!`
+              : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
+        toast({ icone: 'ufo', titulo: 'OVNI capturado!', texto, cor: 'var(--verde)' });
+      }),
+      ev.on('planetaDescoberto', ({ indice }) => {
+        const def = planetaDef(indice);
+        toast({ icone: 'rocket-flight', titulo: `${def.nome} descoberto!`, texto: 'Abra o mapa e pague a viagem para chegar lá.', cor: def.corDestaque }, 6000);
+      }),
+      ev.on('zerou', () => void zerar()),
+      ev.on('final', () => {
+        setTimeout(() => (ui.modal = 'final'), 2500);
+      }),
+    );
+
+    // o áudio só funciona depois de uma interação
+    const destravar = () => sons.destravar();
+    window.addEventListener('pointerdown', destravar, { once: true });
+    window.addEventListener('keydown', destravar, { once: true });
+
+    return () => desligar.forEach((f) => f());
+  });
+
+  async function colapsar() {
+    if (!jogo.podeColapsar()) return;
+    ui.modal = null;
+    ui.animando = true;
+    sons.destravar();
+    await palco.animarColapso(jogo.estado.colapsos > 0);
+    ui.ganhoColapso = jogo.colapsar();
+    aplicarCorPlaneta(1);
+    salvarAgora();
+    palco.entrarHorizonte(true);
+    ui.animando = false;
+    ui.t++;
+  }
+
+  /** 100% das conquistas: o planeta racha, explode e aparece a tela de parabéns. */
+  async function zerar() {
+    ui.modal = null;
+    ui.previa = false;
+    ui.animando = true;
+    if (!jogo.estado.noHorizonte) await palco.animarExplosao();
+    ui.zerou = true;
+    salvarAgora();
+  }
+
+  function continuarDepoisDoFinal() {
+    ui.zerou = false;
+    if (!jogo.estado.noHorizonte) palco.restaurarDepoisDoFinal();
+    ui.animando = false;
+    ui.t++;
+  }
+
+  async function renascer() {
+    ui.animando = true;
+    jogo.renascer();
+    aplicarCorPlaneta(jogo.estado.planeta);
+    await palco.animarRenascer();
+    ui.animando = false;
+    ui.ganhoColapso = 0;
+    salvarAgora();
+    ui.t++;
+  }
+
+  function abrir(m: typeof ui.modal) {
+    sons.tocar('menu');
+    ui.modal = m;
+  }
+
+  const offlineRegras = $derived(regrasOffline(jogo.estado));
+</script>
+
+<div class="palco" bind:this={host}></div>
+
+{#if pronto && !ui.animando}
+  {#if v.noHorizonte}
+    <Horizonte aoRenascer={renascer} />
+  {:else}
+    <Hud />
+    <Loja />
+    <Noticias />
+
+    <nav class="menu">
+      <button class="painel" onclick={() => abrir('conquistas')} title="Conquistas" aria-label="Conquistas"><Icone n="trophy" cor="#ffc857" /></button>
+      <button class="painel" onclick={() => abrir('estatisticas')} title="Estatísticas" aria-label="Estatísticas"><Icone n="histogram" cor="#4fd1ff" /></button>
+      {#if v.podePrevia}
+        <button class="painel" onclick={() => (ui.previa = true)} title="Horizonte (árvore de melhorias)" aria-label="Horizonte"><Icone n="eclipse" cor="#c38bff" /></button>
+      {/if}
+      <button class="painel" onclick={() => abrir('opcoes')} title="Opções" aria-label="Opções"><Icone n="cog" cor="#9aa3c7" /></button>
+      {#if v.agentes}
+        <button class="painel" onclick={() => abrir('agentes')} title="Agentes Cósmicos" aria-label="Agentes Cósmicos"><Icone n="robot-grab" cor="#ff9f43" /></button>
+      {/if}
+      {#if v.debug}
+        <button class="painel debug" onclick={() => abrir('debug')} title="Debug" aria-label="Debug"><Icone n="bug-net" cor="#5de88f" /></button>
+      {/if}
+    </nav>
+
+    {#if v.cliques < 5 && v.centro}
+      <div class="tutorial" style:left="{v.centro.x}px" style:top="{v.centro.y + v.centro.raio + 34}px">
+        <Icone n="click" /> Clique no planeta!
+      </div>
+    {/if}
+
+    {#if ui.previa}
+      <Horizonte previa aoFechar={() => (ui.previa = false)} />
+    {/if}
+  {/if}
+{/if}
+
+{#if ui.banner}
+  {#key ui.banner}
+    <div class="banner" style:--cor={ui.banner.cor}>
+      <span class="sub">{ui.banner.sub}</span>
+      <span class="titulo nome">{ui.banner.titulo}</span>
+      <span class="texto">{ui.banner.texto}</span>
+    </div>
+  {/key}
+{/if}
+
+<div class="toasts">
+  {#each ui.toasts as t (t.id)}
+    <div class="toast painel" style:--cor={t.cor ?? 'var(--destaque)'}>
+      <span class="ic"><Icone n={t.icone} cor="var(--cor)" /></span>
+      <div>
+        <b>{t.titulo}</b>
+        <p>{t.texto}</p>
+      </div>
+    </div>
+  {/each}
+</div>
+
+{#if ui.modal === 'conquistas'}
+  <Modal titulo="Conquistas" icone="trophy" largura="760px" aoFechar={() => (ui.modal = null)}><Conquistas /></Modal>
+{:else if ui.modal === 'estatisticas'}
+  <Modal titulo="Estatísticas" icone="histogram" aoFechar={() => (ui.modal = null)}><Estatisticas /></Modal>
+{:else if ui.modal === 'opcoes'}
+  <Modal titulo="Opções" icone="cog" aoFechar={() => (ui.modal = null)}><Opcoes /></Modal>
+{:else if ui.modal === 'mapa'}
+  <Modal titulo="Mapa da galáxia" icone="p-mapa" largura="560px" aoFechar={() => (ui.modal = null)}><Mapa /></Modal>
+{:else if ui.modal === 'agentes'}
+  <Modal titulo="Agentes Cósmicos" icone="robot-grab" largura="620px" aoFechar={() => (ui.modal = null)}><Agentes /></Modal>
+{:else if ui.modal === 'debug'}
+  <Modal titulo="Modo debug" icone="bug-net" largura="640px" aoFechar={() => (ui.modal = null)}><Debug /></Modal>
+{:else if ui.modal === 'colapso'}
+  <Modal titulo="Romper a singularidade?" icone="eclipse" largura="460px" aoFechar={() => (ui.modal = null)}>
+    <div class="confirmar">
+      <p>Toda essa energia ficou pesada demais. Se você continuar, <b>um buraco negro vai engolir o sistema</b> e você vai cair lá dentro.</p>
+      <div class="ganho-me num"><Icone n="eclipse" /> +{fmt(v.ganho, 0)} Matéria Escura</div>
+      <div class="listas">
+        <div>
+          <h4>Você perde</h4>
+          <ul>
+            <li>Energia</li>
+            <li>Itens e upgrades</li>
+            <li>Planeta atual (volta ao 1)</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Você mantém</h4>
+          <ul>
+            <li>Matéria Escura</li>
+            <li>Árvore do Horizonte</li>
+            <li>Conquistas e estatísticas</li>
+          </ul>
+        </div>
+      </div>
+      <div class="botoes">
+        <button class="btn" onclick={() => (ui.modal = null)}>Ainda não</button>
+        <button class="btn roxo" onclick={colapsar}>Romper a singularidade</button>
+      </div>
+    </div>
+  </Modal>
+{:else if ui.modal === 'offline' && ui.offline}
+  <Modal titulo="Bem-vindo de volta!" icone="night-sleep" largura="420px" aoFechar={() => (ui.modal = null)}>
+    <div class="confirmar">
+      <p>Enquanto você estava fora por <b>{fmtTempo(ui.offline.segundos)}</b>, seus itens continuaram trabalhando.</p>
+      <div class="ganho-me num energia"><Icone n="power-lightning" /> +{fmt(ui.offline.ganho)}</div>
+      <p class="pequeno">Ganho offline: {Math.round(offlineRegras.pct * 100)}% da produção, até {offlineRegras.limiteHoras}h. Melhore isso no Horizonte.</p>
+      <div class="botoes"><button class="btn primario" onclick={() => (ui.modal = null)}>Continuar</button></div>
+    </div>
+  </Modal>
+{:else if ui.modal === 'final'}
+  <Modal titulo="Núcleo Galáctico" icone="star-formation" largura="460px" aoFechar={() => (ui.modal = null)}>
+    <div class="confirmar">
+      <p>Você chegou ao centro da galáxia. Daqui não há mais planetas, só números cada vez maiores.</p>
+      <p>Obrigado por jogar! A partir de agora o jogo é infinito: continue colapsando, completando a árvore e caçando conquistas.</p>
+      <div class="botoes"><button class="btn primario" onclick={() => (ui.modal = null)}>Continuar jogando</button></div>
+    </div>
+  </Modal>
+{/if}
+
+{#if ui.zerou}
+  <Zerou aoContinuar={continuarDepoisDoFinal} />
+{/if}
+
+{#if !pronto}
+  <div class="carregando titulo">Planet Clicker</div>
+{/if}
+
+<style>
+  .palco {
+    position: fixed;
+    inset: 0;
+  }
+  .menu {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 6;
+  }
+  .menu button {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    font-size: 20px;
+    transition: transform 0.12s;
+  }
+  .menu button:hover {
+    transform: scale(1.08);
+  }
+  .tutorial {
+    position: absolute;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(21, 26, 46, 0.85);
+    border: 1px solid var(--destaque);
+    font-weight: 600;
+    pointer-events: none;
+    animation: pulsar 1.6s ease infinite, flutuar 1.6s ease-in-out infinite;
+    z-index: 5;
+  }
+  @keyframes flutuar {
+    50% {
+      translate: 0 -6px;
+    }
+  }
+  .banner {
+    position: fixed;
+    left: 0;
+    right: var(--loja);
+    top: 38%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    z-index: 30;
+    animation: banner 4.2s ease both;
+    text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8);
+  }
+  .banner .sub {
+    font-size: 13px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: var(--texto-suave);
+  }
+  .banner .nome {
+    font-size: clamp(34px, 6vw, 72px);
+    font-weight: 900;
+    color: var(--cor);
+    text-shadow: 0 0 40px var(--cor);
+  }
+  .banner .texto {
+    font-size: 15px;
+    margin-top: 4px;
+  }
+  @keyframes banner {
+    0% {
+      opacity: 0;
+      transform: scale(1.3);
+      filter: blur(8px);
+    }
+    12% {
+      opacity: 1;
+      transform: scale(1);
+      filter: none;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+  }
+  .toasts {
+    position: fixed;
+    left: 74px;
+    bottom: 50px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 35;
+    pointer-events: none;
+    width: min(330px, calc(100% - 90px));
+  }
+  .toast {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 14px;
+    border-color: color-mix(in srgb, var(--cor) 55%, transparent);
+    animation: entrar-toast 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes entrar-toast {
+    from {
+      opacity: 0;
+      transform: translateX(-30px);
+    }
+  }
+  .toast .ic {
+    font-size: 24px;
+  }
+  .toast b {
+    font-size: 13.5px;
+    color: var(--cor);
+  }
+  .toast p {
+    font-size: 12px;
+    color: var(--texto-suave);
+  }
+  .confirmar p {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--texto-suave);
+    margin-bottom: 12px;
+  }
+  .confirmar b {
+    color: var(--texto);
+  }
+  .ganho-me {
+    text-align: center;
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--roxo-claro);
+    margin: 10px 0 16px;
+    text-shadow: 0 0 20px rgba(155, 93, 229, 0.6);
+  }
+  .ganho-me.energia {
+    color: var(--destaque);
+    text-shadow: 0 0 20px color-mix(in srgb, var(--destaque) 60%, transparent);
+  }
+  .pequeno {
+    font-size: 12px !important;
+  }
+  .listas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  h4 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--texto-suave);
+    margin-bottom: 6px;
+  }
+  ul {
+    list-style: none;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .listas > div:first-child li::before {
+    content: '✕ ';
+    color: var(--vermelho);
+  }
+  .listas > div:last-child li::before {
+    content: '✓ ';
+    color: var(--verde);
+  }
+  .botoes {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+  .carregando {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 28px;
+    color: var(--texto-suave);
+  }
+  @media (max-width: 820px) {
+    .menu {
+      top: 186px;
+      left: 8px;
+      bottom: auto;
+      gap: 6px;
+    }
+    .menu button {
+      width: 36px;
+      height: 36px;
+      font-size: 16px;
+      border-radius: 10px;
+    }
+    .banner {
+      right: 0;
+      top: 18%;
+    }
+    .toasts {
+      left: 8px;
+      right: 8px;
+      top: 56px;
+      bottom: auto;
+      width: auto;
+    }
+  }
+</style>

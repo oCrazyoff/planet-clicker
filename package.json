@@ -1,0 +1,34 @@
+{
+  "name": "planet-clicker",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "icones": "node scripts/gerar-icones.mjs",
+    "predev": "npm run icones",
+    "prebuild": "npm run icones",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "sim": "vite-node tests/simulacao.ts"
+  },
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "lz-string": "^1.5.0",
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.12",
+    "sharp": "^0.35.6",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

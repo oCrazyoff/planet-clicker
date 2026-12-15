@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import { Jogo } from '../src/core/jogo';
+import { calcular, custoItem, ganhoColapso, maxCompravel, multPlaneta } from '../src/core/economia';
+import { criarEstadoInicial } from '../src/core/estado';
+import { ITEM_POR_ID, ITENS } from '../src/data/itens';
+import { UPGRADES } from '../src/data/upgrades';
+import { desserializar, serializar } from '../src/core/save';
+import { fmt } from '../src/core/formatar';
+
+describe('dados', () => {
+  it('tem 10 itens intercalando clique e passivo', () => {
+    expect(ITENS).toHaveLength(10);
+    ITENS.forEach((item, i) => expect(item.tipo).toBe(i % 2 === 0 ? 'clique' : 'passivo'));
+  });
+  it('tem 62 upgrades com ids únicos', () => {
+    expect(UPGRADES).toHaveLength(62);
+    expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(62);
+  });
+});
+
+describe('custos', () => {
+  it('soma de custos em lote bate com compras individuais', () => {
+    const drone = ITEM_POR_ID.drone;
+    let soma = 0;
+    for (let i = 0; i < 10; i++) soma += custoItem(drone, i, 1, 1);
+    const lote = custoItem(drone, 0, 10, 1);
+    expect(lote).toBeLessThanOrEqual(soma);
+    expect(lote).toBeGreaterThan(soma - 10);
+  });
+  it('maxCompravel não passa do dinheiro', () => {
+    const luva = ITEM_POR_ID.luva;
+    const n = maxCompravel(luva, 3, 5000, 1);
+    expect(custoItem(luva, 3, n, 1)).toBeLessThanOrEqual(5000);
+    expect(custoItem(luva, 3, n + 1, 1)).toBeGreaterThan(5000);
+  });
+});
+
+describe('produção', () => {
+  it('clique base é 1 e cresce com luvas (×2 na Terra Nova)', () => {
+    const e = criarEstadoInicial();
+    expect(calcular(e).clique).toBe(1);
+    e.itens.luva = 3;
+    expect(calcular(e).clique).toBe(7);
+  });
+  it('upgrade de item multiplica só aquele item', () => {
+    const e = criarEstadoInicial();
+    e.itens.drone = 10;
+    const antes = calcular(e).eps;
+    e.upgrades.push('drone_t3');
+    expect(calcular(e).eps).toBeCloseTo(antes * 2);
+  });
+  it('planeta dá +25% acumulativo', () => {
+    expect(multPlaneta(1, 0)).toBe(1);
+    expect(multPlaneta(3, 0)).toBeCloseTo(1.5625);
+  });
+});
+
+describe('jogo', () => {
+  it('clicar dá energia e comprar gasta', () => {
+    const j = new Jogo();
+    for (let i = 0; i < 15; i++) j.clicar();
+    expect(j.estado.energia).toBe(15);
+    expect(j.comprarItem('luva')).toBe(true);
+    expect(j.estado.energia).toBe(0);
+    expect(j.estado.itens.luva).toBe(1);
+  });
+  it('descobre o planeta com a energia da run e depois precisa comprar a viagem', () => {
+    const j = new Jogo();
+    let descoberto = 0;
+    j.eventos.on('planetaDescoberto', (p) => (descoberto = p.indice));
+    expect(j.viajar()).toBe(false);
+    j.estado.itens.drone = 1000;
+    j.marcarSujo();
+    j.tick(30);
+    expect(descoberto).toBe(2);
+    expect(j.estado.planeta).toBe(1);
+    const custo = j.proximoPlaneta().custo;
+    j.estado.energia = custo;
+    expect(j.viajar()).toBe(true);
+    expect(j.estado.planeta).toBe(2);
+    expect(j.estado.energia).toBe(0);
+  });
+  it('cada planeta aplica seu bônus', () => {
+    const e = criarEstadoInicial();
+    e.itens.drone = 10;
+    const antes = calcular(e).eps;
+    e.planeta = 2;
+    // Rubra: Drones ×2 e +25% de produção do planeta
+    expect(calcular(e).eps).toBeCloseTo(antes * 2 * 1.25);
+  });
+  it('colapso dá Matéria Escura, reseta a run e renascer volta ao planeta 1', () => {
+    const j = new Jogo();
+    j.estado.planetaMaxVida = 5;
+    j.estado.energiaRun = 4e9;
+    j.estado.energia = 4e9;
+    j.estado.itens.foguete = 20;
+    expect(j.colapsar()).toBe(ganhoColapso(4e9));
+    expect(j.estado.materiaEscura).toBe(20);
+    expect(j.estado.itens.foguete).toBe(0);
+    expect(j.estado.noHorizonte).toBe(true);
+    expect(j.comprarNo('kit')).toBe(true);
+    j.renascer();
+    expect(j.estado.itens.luva).toBe(10);
+    expect(j.estado.planeta).toBe(1);
+  });
+});
+
+describe('save', () => {
+  it('ida e volta preserva o estado', () => {
+    const e = criarEstadoInicial();
+    e.energia = 123;
+    e.itens.satelite = 7;
+    const volta = desserializar(serializar(e));
+    expect(volta.energia).toBe(123);
+    expect(volta.itens.satelite).toBe(7);
+  });
+});
+
+describe('formatar', () => {
+  it('usa sufixos curtos', () => {
+    expect(fmt(999)).toBe('999');
+    expect(fmt(1500)).toBe('1.50 K');
+    expect(fmt(2.5e9)).toBe('2.50 B');
+    expect(fmt(1e15)).toBe('1.00 Qa');
+  });
+});
+
+describe('facilitadores', () => {
+  it('cada agente só compra o seu item, dentro da meta e do orçamento', () => {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.prestigio.agentes = 2; // luva e drone
+    e.energia = 1e6;
+    e.agentes.drone.meta = 5;
+    e.agentes.luva.gasto = 1;
+    j.tick(1.01);
+    expect(e.itens.luva).toBe(10); // até 10 por segundo
+    expect(e.itens.drone).toBe(5); // parou na meta
+    expect(e.itens.martelo).toBe(0); // sem agente contratado
+    e.agentes.luva.ativo = false;
+    j.tick(1.01);
+    expect(e.itens.luva).toBe(10);
+  });
+  it('gerente compra 1 upgrade e espera o intervalo do nível', () => {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.prestigio.gerente = 1;
+    e.itens.luva = 50;
+    e.itens.drone = 50;
+    e.energia = 1e9;
+    j.tick(1.01);
+    expect(e.upgrades).toHaveLength(1);
+    expect(e.gerente.espera).toBe(3600);
+    j.tick(1.01);
+    expect(e.upgrades).toHaveLength(1);
+    e.prestigio.gerente = 3;
+    e.gerente.espera = 0;
+    j.tick(1.01);
+    j.tick(1.01);
+    expect(e.upgrades).toHaveLength(3);
+  });
+});
+
+describe('ponto de partida', () => {
+  it('cada base comprada adianta o planeta inicial, até Aurora', () => {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.prestigio.atalho = 1;
+    e.prestigio.baseGlacius = 1;
+    e.prestigio.baseVulcanis = 1;
+    e.prestigio.baseAurora = 1;
+    e.noHorizonte = true;
+    j.renascer();
+    expect(e.planeta).toBe(5);
+  });
+});
+
+describe('zerar o jogo', () => {
+  it('100% das conquistas zera uma vez, guarda o tempo e o recorde', async () => {
+    const { CONQUISTAS } = await import('../src/data/conquistas');
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    let vezes = 0;
+    j.eventos.on('zerou', () => vezes++);
+    e.stats.tempoJogado = 3723;
+    e.conquistas = CONQUISTAS.slice(1).map((c) => c.id);
+    j.checarConquistas();
+    expect(vezes).toBe(0);
+    e.conquistas.push(CONQUISTAS[0].id);
+    j.checarConquistas();
+    j.checarConquistas();
+    expect(vezes).toBe(1);
+    expect(e.zeradoEm).toBe(3723);
+    expect(e.recordes).toEqual({ zerados: 1, melhorTempo: 3723 });
+  });
+  it('árvore completa só conta com todos os nós no máximo', async () => {
+    const { NOS_PRESTIGIO } = await import('../src/data/prestigio');
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    for (const n of NOS_PRESTIGIO) e.prestigio[n.id] = n.niveisMax;
+    e.prestigio.heranca = 24;
+    j.checarConquistas();
+    expect(e.conquistas).not.toContain('arvore_completa');
+    e.prestigio.heranca = 25;
+    j.checarConquistas();
+    expect(e.conquistas).toContain('arvore_completa');
+  });
+});
+
+describe('compra em lote', () => {
+  it('só funciona com o nó e compra do mais barato até acabar a energia', () => {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.itens.luva = 50;
+    e.itens.drone = 50;
+    e.energia = 1e12;
+    expect(j.comprarTodosUpgrades()).toBe(0);
+    e.prestigio.compraLote = 1;
+    const n = j.comprarTodosUpgrades();
+    expect(n).toBeGreaterThan(3);
+    expect(e.upgrades).toHaveLength(n);
+  });
+});

@@ -1,0 +1,476 @@
+/**
+ * Regras do jogo: ações do jogador e passagem do tempo.
+ * Não conhece a tela; avisa o que aconteceu pelos eventos.
+ */
+import type { Estado } from './estado';
+import { criarEstadoInicial, itensZerados, nivel } from './estado';
+import { Eventos, type RecompensaOvni, type ResultadoClique } from './eventos';
+import {
+  calcular,
+  colapsoLiberado,
+  condicaoOk,
+  custoItem,
+  custoNo,
+  ganhoColapso,
+  intervaloAutoclicker,
+  maxCompravel,
+  planetaPorEnergia,
+  proximoPlaneta,
+  regrasOffline,
+  statusNo,
+  upgradesDisponiveis,
+  type Calculo,
+} from './economia';
+import type { ConquistaDef, ItemId, NoId } from './tipos';
+import { ITENS, ITEM_POR_ID } from '../data/itens';
+import { UPGRADE_POR_ID, UPGRADES } from '../data/upgrades';
+import { CONQUISTAS } from '../data/conquistas';
+import { ESPERA_GERENTE, NO_POR_ID, NOS_PRESTIGIO } from '../data/prestigio';
+import { ULTIMO_PLANETA } from '../data/planetas';
+
+export type QtdCompra = 1 | 10 | 100 | 'max';
+
+export class Jogo {
+  estado: Estado;
+  readonly eventos = new Eventos();
+  /** Combo atual (1 = sem combo). Não é salvo. */
+  combo = 1;
+  ovniAtivo = false;
+  /** Multiplica a passagem do tempo (menu de debug). */
+  velocidade = 1;
+
+  private _calc: Calculo | null = null;
+  private tempoDesdeClique = 99;
+  private timerAuto = 0;
+  private timerAutomacao = 0;
+  private timerJuros = 0;
+  private timerConquistas = 0;
+  private planetaAvisado = 0;
+
+  constructor(estado?: Estado) {
+    this.estado = estado ?? criarEstadoInicial();
+  }
+
+  get calc(): Calculo {
+    if (!this._calc) this._calc = calcular(this.estado);
+    return this._calc;
+  }
+
+  marcarSujo(): void {
+    this._calc = null;
+  }
+
+  // ---------- Multiplicadores temporários ----------
+
+  multEco(): number {
+    return nivel(this.estado, 'eco') > 0 && this.estado.stats.tempoRun < 600 ? 2 : 1;
+  }
+
+  multBuff(tipo: 'producao' | 'clique'): number {
+    let m = 1;
+    for (const b of this.estado.buffs) if (b.tipo === tipo) m *= b.mult;
+    return m;
+  }
+
+  epsAtual(): number {
+    return this.calc.eps * this.multBuff('producao') * this.multEco();
+  }
+
+  cliqueAtual(): number {
+    const c = this.calc;
+    const base = c.clique - c.eps * c.pctEps + this.epsAtual() * c.pctEps;
+    return base * this.combo * this.multBuff('clique') * this.multEco();
+  }
+
+  // ---------- Ações ----------
+
+  private ganhar(valor: number): void {
+    const e = this.estado;
+    e.energia += valor;
+    e.energiaRun += valor;
+    e.energiaVida += valor;
+    this.checarPlaneta();
+  }
+
+  clicar(auto = false): ResultadoClique | null {
+    const e = this.estado;
+    if (e.noHorizonte) return null;
+    const c = this.calc;
+    if (!auto && c.comboMax > 1) {
+      if (this.tempoDesdeClique < 0.6) this.combo = Math.min(c.comboMax, this.combo + 0.03);
+    }
+    if (!auto) this.tempoDesdeClique = 0;
+    const critico = Math.random() < c.chanceCrit;
+    const valor = this.cliqueAtual() * (critico ? c.multCrit : 1);
+    e.stats.cliquesRun++;
+    e.stats.cliquesVida++;
+    if (critico) {
+      e.stats.criticosRun++;
+      e.stats.criticosVida++;
+    }
+    if (valor > e.stats.maiorClique) e.stats.maiorClique = valor;
+    this.ganhar(valor);
+    const res: ResultadoClique = { valor, critico, auto, combo: this.combo };
+    this.eventos.emit('clique', res);
+    return res;
+  }
+
+  qtdParaComprar(id: ItemId, qtd: QtdCompra | number): number {
+    if (qtd !== 'max') return qtd;
+    return Math.max(1, maxCompravel(ITEM_POR_ID[id], this.estado.itens[id], this.estado.energia, this.calc.desconto));
+  }
+
+  custoCompra(id: ItemId, qtd: QtdCompra): number {
+    const n = this.qtdParaComprar(id, qtd);
+    return custoItem(ITEM_POR_ID[id], this.estado.itens[id], n, this.calc.desconto);
+  }
+
+  comprarItem(id: ItemId, qtd: QtdCompra | number = 1, auto = false): boolean {
+    const e = this.estado;
+    if (e.noHorizonte) return false;
+    const n = this.qtdParaComprar(id, qtd);
+    const custo = custoItem(ITEM_POR_ID[id], e.itens[id], n, this.calc.desconto);
+    if (custo > e.energia) return false;
+    e.energia -= custo;
+    e.itens[id] += n;
+    if (!e.itensVistos.includes(id)) e.itensVistos.push(id);
+    this.marcarSujo();
+    this.eventos.emit('compraItem', { item: id, qtd: n, total: e.itens[id], auto });
+    return true;
+  }
+
+  /** Compra em Lote: todos os upgrades que couberem, do mais barato ao mais caro. Devolve quantos comprou. */
+  comprarTodosUpgrades(): number {
+    if (nivel(this.estado, 'compraLote') === 0) return 0;
+    let n = 0;
+    for (const u of [...upgradesDisponiveis(this.estado)].sort((a, b) => a.custo - b.custo)) {
+      if (u.custo > this.estado.energia) break;
+      if (this.comprarUpgrade(u.id, n > 0)) n++;
+    }
+    return n;
+  }
+
+  comprarUpgrade(id: string, auto = false): boolean {
+    const e = this.estado;
+    const u = UPGRADE_POR_ID[id];
+    if (!u || e.noHorizonte || e.upgrades.includes(id)) return false;
+    if (!condicaoOk(e, u.desbloqueio) || e.energia < u.custo) return false;
+    e.energia -= u.custo;
+    e.upgrades.push(id);
+    this.marcarSujo();
+    this.eventos.emit('compraUpgrade', { id, auto });
+    return true;
+  }
+
+  comprarNo(id: NoId): boolean {
+    const e = this.estado;
+    if (statusNo(e, id) !== 'disponivel') return false;
+    e.materiaEscura -= custoNo(e, id);
+    e.prestigio[id] = (e.prestigio[id] ?? 0) + 1;
+    this.marcarSujo();
+    this.eventos.emit('compraNo', { id });
+    return true;
+  }
+
+  // ---------- Planetas ----------
+
+  /** Avisa uma vez quando a energia da run descobre o próximo planeta. */
+  private checarPlaneta(): void {
+    const e = this.estado;
+    const p = planetaPorEnergia(e);
+    if (p > e.planeta && p > this.planetaAvisado) {
+      this.planetaAvisado = p;
+      this.eventos.emit('planetaDescoberto', { indice: e.planeta + 1 });
+    }
+  }
+
+  proximoPlaneta() {
+    return proximoPlaneta(this.estado);
+  }
+
+  /** Compra a viagem para o próximo planeta. */
+  viajar(): boolean {
+    const e = this.estado;
+    const prox = proximoPlaneta(e);
+    if (e.noHorizonte || prox.situacao !== 'disponivel' || !prox.def || e.energia < prox.custo) return false;
+    e.energia -= prox.custo;
+    const anterior = e.planeta;
+    e.planeta = prox.def.indice;
+    e.planetaMaxVida = Math.max(e.planetaMaxVida, e.planeta);
+    this.marcarSujo();
+    this.eventos.emit('planeta', { indice: e.planeta, anterior });
+    this.checarConquistas();
+    if (e.planeta === ULTIMO_PLANETA && !e.finalVisto) {
+      e.finalVisto = true;
+      this.eventos.emit('final', {});
+    }
+    return true;
+  }
+
+  // ---------- OVNI ----------
+
+  private agendarOvni(): void {
+    this.estado.proximoOvni = (60 + Math.random() * 90) / this.calc.freqOvni;
+  }
+
+  /** O palco avisa quando o OVNI saiu da tela (capturado ou não). */
+  ovniTerminou(): void {
+    this.ovniAtivo = false;
+  }
+
+  capturarOvni(pequeno = false): RecompensaOvni {
+    const e = this.estado;
+    const c = this.calc;
+    const energiaBase = Math.max(this.epsAtual() * 600, c.clique * 300, 50);
+    let recompensa: RecompensaOvni;
+    if (pequeno) {
+      recompensa = { tipo: 'energia', valor: energiaBase * 0.25 };
+    } else {
+      const sorteio = Math.random();
+      const sortudo = nivel(e, 'abducao') > 0;
+      if (!sortudo && sorteio < 0.5) recompensa = { tipo: 'energia', valor: energiaBase };
+      else if (sorteio < (sortudo ? 0.7 : 0.85)) recompensa = { tipo: 'producao', mult: 7, duracao: 30 * c.duracaoOvni };
+      else recompensa = { tipo: 'clique', mult: 50, duracao: 10 * c.duracaoOvni };
+    }
+    if (recompensa.tipo === 'energia') this.ganhar(recompensa.valor);
+    else e.buffs.push({ tipo: recompensa.tipo, mult: recompensa.mult, restante: recompensa.duracao, total: recompensa.duracao });
+    e.stats.ovnis++;
+    this.eventos.emit('ovniCapturado', { recompensa, pequeno });
+    return recompensa;
+  }
+
+  // ---------- Prestígio ----------
+
+  ganhoColapso(): number {
+    return ganhoColapso(this.estado.energiaRun);
+  }
+
+  podeColapsar(): boolean {
+    return colapsoLiberado(this.estado) && this.ganhoColapso() > 0 && !this.estado.noHorizonte;
+  }
+
+  colapsar(): number {
+    if (!this.podeColapsar()) return 0;
+    const e = this.estado;
+    const ganho = this.ganhoColapso();
+    const tempo = e.stats.tempoRun;
+    e.stats.melhorColapso = e.stats.melhorColapso === null ? tempo : Math.min(e.stats.melhorColapso, tempo);
+    e.colapsos++;
+    e.materiaEscura += ganho;
+    e.materiaEscuraVida += ganho;
+    this.reiniciarRun();
+    e.noHorizonte = true;
+    this.checarConquistas();
+    this.eventos.emit('colapso', { ganho });
+    return ganho;
+  }
+
+  private reiniciarRun(): void {
+    const e = this.estado;
+    e.energia = 0;
+    e.energiaRun = 0;
+    e.itens = itensZerados();
+    e.upgrades = nivel(e, 'patentes') > 0 ? e.upgrades.filter((id) => UPGRADE_POR_ID[id]?.tier === 1) : [];
+    e.itensVistos = ['luva'];
+    e.stats.cliquesRun = 0;
+    e.stats.criticosRun = 0;
+    e.stats.tempoRun = 0;
+    e.buffs = [];
+    this.combo = 1;
+    e.planeta = 1;
+    this.planetaAvisado = 0;
+    this.marcarSujo();
+  }
+
+  /** Sai do buraco negro e começa uma run nova. */
+  renascer(): void {
+    const e = this.estado;
+    if (!e.noHorizonte) return;
+    e.noHorizonte = false;
+    e.horizonteVisto = true;
+    if (nivel(e, 'kit') > 0) {
+      e.itens.luva = 10;
+      e.itens.drone = 10;
+      e.itensVistos = ['luva', 'drone'];
+    }
+    // Ponto de Partida: cada base comprada adianta um planeta
+    e.planeta = 1 + (['atalho', 'baseGlacius', 'baseVulcanis', 'baseAurora'] as const).filter((id) => nivel(e, id) > 0).length;
+    e.planetaMaxVida = Math.max(e.planetaMaxVida, e.planeta);
+    this.agendarOvni();
+    this.marcarSujo();
+    this.eventos.emit('renascer', {});
+  }
+
+  // ---------- Tempo ----------
+
+  tick(dt: number): void {
+    dt *= this.velocidade;
+    const e = this.estado;
+    e.stats.tempoJogado += dt;
+    if (e.noHorizonte) return;
+    e.stats.tempoRun += dt;
+
+    this.ganhar(this.epsAtual() * dt);
+
+    // buffs
+    if (e.buffs.length) {
+      for (const b of e.buffs) b.restante -= dt;
+      e.buffs = e.buffs.filter((b) => b.restante > 0);
+    }
+
+    // combo
+    this.tempoDesdeClique += dt;
+    if (this.combo > 1 && this.tempoDesdeClique > 1) {
+      const queda = this.calc.comboLento ? 0.15 : 0.4;
+      this.combo = Math.max(1, this.combo - queda * dt);
+    }
+
+    // auto-clicker
+    const intervalo = intervaloAutoclicker(e);
+    if (intervalo > 0) {
+      this.timerAuto += dt;
+      let n = 0;
+      while (this.timerAuto >= intervalo && n < 20) {
+        this.timerAuto -= intervalo;
+        this.clicar(true);
+        n++;
+      }
+      if (this.timerAuto > intervalo) this.timerAuto = 0;
+    }
+
+    // automações (1 vez por segundo)
+    this.timerAutomacao += dt;
+    if (this.timerAutomacao >= 1) {
+      this.automacoes(this.timerAutomacao);
+      this.timerAutomacao = 0;
+      this.atualizarVistos();
+    }
+
+    // juros
+    const juros = nivel(e, 'juros');
+    if (juros > 0) {
+      this.timerJuros += dt;
+      if (this.timerJuros >= 60) {
+        this.timerJuros = 0;
+        this.ganhar(Math.min(e.energia * 0.01 * juros, this.epsAtual() * 600));
+      }
+    }
+
+    // OVNI
+    if (e.planeta >= 3 && !this.ovniAtivo) {
+      e.proximoOvni -= dt;
+      if (e.proximoOvni <= 0) {
+        this.ovniAtivo = true;
+        this.agendarOvni();
+        this.eventos.emit('ovni', { frota: Math.random() < this.calc.chanceFrota });
+      }
+    }
+
+    this.timerConquistas += dt;
+    if (this.timerConquistas >= 0.5) {
+      this.timerConquistas = 0;
+      this.checarConquistas();
+    }
+  }
+
+  /** Agentes Cósmicos e Gerente de Upgrades (roda 1 vez por segundo de jogo). */
+  private automacoes(passou: number): void {
+    const e = this.estado;
+    // cada agente compra até 10 do seu item por vez, dentro do orçamento configurado
+    const agentes = nivel(e, 'agentes');
+    for (let i = 0; i < agentes && i < ITENS.length; i++) {
+      const item = ITENS[i];
+      const cfg = e.agentes[item.id];
+      if (!cfg?.ativo) continue;
+      const tenho = e.itens[item.id];
+      const limite = cfg.meta > 0 ? Math.max(0, cfg.meta - tenho) : 10;
+      const orcamento = e.energia * cfg.gasto;
+      let n = 0;
+      while (n < Math.min(10, limite) && custoItem(item, tenho, n + 1, this.calc.desconto) <= orcamento) n++;
+      if (n > 0) this.comprarItem(item.id, n, true);
+    }
+    // gerente: um upgrade a cada intervalo (ou assim que der, no nível máximo)
+    const lvGerente = nivel(e, 'gerente');
+    if (lvGerente > 0 && e.gerente.ativo) {
+      e.gerente.espera = Math.max(0, e.gerente.espera - passou);
+      if (e.gerente.espera <= 0) {
+        const u = upgradesDisponiveis(e)[0];
+        if (u && u.custo <= e.energia * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
+          e.gerente.espera = ESPERA_GERENTE[lvGerente];
+        }
+      }
+    }
+  }
+
+  private atualizarVistos(): void {
+    const e = this.estado;
+    for (const item of ITENS) {
+      if (!e.itensVistos.includes(item.id) && e.energia >= item.custoBase * 0.5) e.itensVistos.push(item.id);
+    }
+  }
+
+  private conquistaOk(c: ConquistaDef): boolean {
+    const e = this.estado;
+    const d = c.condicao;
+    switch (d.tipo) {
+      case 'QTD_ITEM':
+        return e.itens[d.item] >= d.qtd;
+      case 'CLIQUES_VIDA':
+        return e.stats.cliquesVida >= d.qtd;
+      case 'CRITICOS_VIDA':
+        return e.stats.criticosVida >= d.qtd;
+      case 'PLANETA':
+        return e.planetaMaxVida >= d.planeta;
+      case 'COLAPSOS':
+        return e.colapsos >= d.qtd;
+      case 'OVNIS':
+        return e.stats.ovnis >= d.qtd;
+      case 'ENERGIA_VIDA':
+        return e.energiaVida >= d.qtd;
+      case 'COLAPSO_RAPIDO':
+        return e.colapsos > 1 && e.stats.melhorColapso !== null && e.stats.melhorColapso <= d.segundos;
+      case 'TODOS_UPGRADES':
+        return e.upgrades.length >= UPGRADES.length;
+      case 'ARVORE_COMPLETA':
+        return NOS_PRESTIGIO.every((n) => nivel(e, n.id) >= n.niveisMax);
+    }
+  }
+
+  checarConquistas(): void {
+    const e = this.estado;
+    for (const c of CONQUISTAS) {
+      if (e.conquistas.includes(c.id)) continue;
+      if (this.conquistaOk(c)) {
+        e.conquistas.push(c.id);
+        this.marcarSujo();
+        this.eventos.emit('conquista', { id: c.id });
+      }
+    }
+    // 100% das conquistas = zerou o jogo (uma vez por partida)
+    if (e.zeradoEm === null && e.conquistas.length >= CONQUISTAS.length) {
+      e.zeradoEm = e.stats.tempoJogado;
+      e.recordes.zerados++;
+      if (!e.usouDebug && (e.recordes.melhorTempo === null || e.zeradoEm < e.recordes.melhorTempo)) {
+        e.recordes.melhorTempo = e.zeradoEm;
+      }
+      this.marcarSujo();
+      this.eventos.emit('zerou', {});
+    }
+  }
+
+  /** Aplica o ganho de quando o jogo estava fechado. */
+  aplicarOffline(agora = Date.now()): { segundos: number; ganho: number } {
+    const e = this.estado;
+    if (e.noHorizonte) return { segundos: 0, ganho: 0 };
+    const { pct, limiteHoras } = regrasOffline(e);
+    const segundos = Math.min(Math.max(0, (agora - e.salvoEm) / 1000), limiteHoras * 3600);
+    if (segundos < 10) return { segundos: 0, ganho: 0 };
+    const ganho = this.calc.eps * segundos * pct;
+    this.ganhar(ganho);
+    return { segundos, ganho };
+  }
+
+  descricaoNo(id: NoId): string {
+    return NO_POR_ID[id].descricao;
+  }
+}

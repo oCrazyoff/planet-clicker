@@ -1,0 +1,54 @@
+import type { ItemId } from './tipos';
+
+export interface ResultadoClique {
+  valor: number;
+  critico: boolean;
+  auto: boolean;
+  combo: number;
+}
+
+export type RecompensaOvni =
+  | { tipo: 'energia'; valor: number }
+  | { tipo: 'producao'; mult: number; duracao: number }
+  | { tipo: 'clique'; mult: number; duracao: number };
+
+export interface MapaEventos {
+  clique: ResultadoClique;
+  /** auto: comprado por um agente/gerente (sem som). */
+  compraItem: { item: ItemId; qtd: number; total: number; auto?: boolean };
+  compraUpgrade: { id: string; auto?: boolean };
+  planeta: { indice: number; anterior: number };
+  planetaDescoberto: { indice: number };
+  conquista: { id: string };
+  ovni: { frota: boolean };
+  ovniCapturado: { recompensa: RecompensaOvni; pequeno: boolean };
+  colapso: { ganho: number };
+  renascer: Record<string, never>;
+  compraNo: { id: string };
+  final: Record<string, never>;
+  /** 100% das conquistas: o jogo foi zerado. */
+  zerou: Record<string, never>;
+  carregado: Record<string, never>;
+}
+
+type Ouvinte<T> = (dados: T) => void;
+
+export class Eventos {
+  private ouvintes = new Map<keyof MapaEventos, Set<Ouvinte<never>>>();
+
+  on<K extends keyof MapaEventos>(evento: K, fn: Ouvinte<MapaEventos[K]>): () => void {
+    let set = this.ouvintes.get(evento);
+    if (!set) {
+      set = new Set();
+      this.ouvintes.set(evento, set);
+    }
+    set.add(fn as Ouvinte<never>);
+    return () => set.delete(fn as Ouvinte<never>);
+  }
+
+  emit<K extends keyof MapaEventos>(evento: K, dados: MapaEventos[K]): void {
+    const set = this.ouvintes.get(evento);
+    if (!set) return;
+    for (const fn of set) (fn as Ouvinte<MapaEventos[K]>)(dados);
+  }
+}
