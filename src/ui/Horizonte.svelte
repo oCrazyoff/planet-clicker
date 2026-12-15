@@ -3,7 +3,7 @@
   import { ui } from './ui.svelte';
   import { fmt } from '../core/formatar';
   import { NOS_PRESTIGIO, NO_POR_ID, RAMOS } from '../data/prestigio';
-  import { custoNo, statusNo } from '../core/economia';
+  import { custoNo, multMateriaGuardada, statusNo } from '../core/economia';
   import { nivel } from '../core/estado';
   import type { NoId } from '../core/tipos';
   import { sons } from '../audio/sons';
@@ -125,7 +125,7 @@
     const e = jogo.estado;
     return {
       me: e.materiaEscura,
-      bonusGuardada: e.materiaEscura * (nivel(e, 'residual') > 0 ? 2 : 1),
+      bonusGuardada: (multMateriaGuardada(e) - 1) * 100,
       nos: NOS_PRESTIGIO.map((n) => ({
         def: n,
         lv: nivel(e, n.id),

@@ -29,8 +29,8 @@ Planeta 5+ ──► Colapso no buraco negro (prestígio) ──► Matéria Esc
 - Energia por segundo (EPS): `Σ (item.base × qtd × mult_item) × mult_global × mult_planeta × mult_prestígio`
 - Energia por clique: `(1 + Σ itens_de_clique) × mult_clique + EPS × %EPS_no_clique`
 - Planeta: `mult_planeta = 1.25^(planeta − 1)`
-- Prestígio: `Matéria Escura ganha = floor(10 × sqrt(energia_total_da_run / 1e9))`
-- Cada Matéria Escura **não gasta** dá +1% de produção (escolha: guardar ou gastar na árvore)
+- Prestígio: `Matéria Escura ganha = floor(10 × ∛(energia_total_da_run / 1e9))`
+- Matéria Escura **não gasta** multiplica a produção por `1 + 0.1 × √ME` (com Poder Residual, `0.2`): 100 guardadas dão ×2 (escolha: guardar ou gastar na árvore)
 
 O `number` do JavaScript vai até ~1e308, o que basta para este jogo. Se um dia o jogo passar disso
 (modo infinito), troque por `break_infinity.js`.
@@ -56,15 +56,27 @@ acumulativo e tem um **bônus próprio**, que continua valendo enquanto você es
 | 5 | **Aurora** | gigante gasoso roxo com anéis | 1 B | 600 M | Foguetes ×2 | **a singularidade começa a rachar: libera o Colapso (prestígio)** |
 | 6 | **Abissal** | oceano escuro, bioluminescência | 50 B | 30 B | Estações ×2 | upgrades de planeta |
 | 7 | **Cristalis** | cristais refletindo luz | 2.5 T | 1.5 T | Canhões ×2 e +5% de crítico | eventos raros |
-| 8 | **Umbra** | planeta sombrio, lua dupla | 100 T | 60 T | Lanças ×2 | upgrades lendários |
-| 9 | **Nebulosa Viva** | planeta envolto em nebulosa | 10 Qa | 6 Qa | Esferas de Dyson ×2 | última fileira da árvore |
-| 10 | **Núcleo Galáctico** | centro da galáxia, céu cheio de estrelas e jatos de luz | 1 Qi | 600 Qa | toda a produção ×3 | final + modo infinito |
+| 8 | **Umbra** | planeta sombrio, lua dupla | 1 Qa | 600 T | Lanças ×2 | upgrades lendários |
+| 9 | **Nebulosa Viva** | planeta envolto em nebulosa | 4 Qi | 2.4 Qi | Esferas de Dyson ×2 | última fileira da árvore |
+| 10 | **Núcleo Galáctico** | centro da galáxia, céu cheio de estrelas e jatos de luz | 1 Sx | 600 Qi | toda a produção ×3 | final + modo infinito |
 
 Notação curta: K, M, B, T, Qa, Qi, Sx, Sp, Oc, No, depois `aa, ab, ac...`
 (cabe melhor na tela que "Quatuordecilhões"; pode ter uma opção para notação científica).
 
-**Meta de ritmo da primeira run** (ajustar no balanceamento): planeta 2 em ~3 min, planeta 3 em ~15 min,
-planeta 5 em ~1h30 a 2h. Depois de alguns prestígios, o planeta 5 deve chegar em 10 a 15 min.
+**Ritmo medido** com o simulador de jornada (`npm run jornada -- 30 3 2 120`: 3 sessões de 30 min por dia,
+2 cliques/s, compras gananciosas). Meta: ~10 h de jogo, zerado por volta do dia 7, com muros curtos.
+
+| Marco | Tempo jogado | Dia |
+|---|---|---|
+| Planeta 5 (primeiro Colapso) | 0.5 h | 1 |
+| Planeta 6 | 2.5 h | 2 |
+| Planeta 7 | 3.5 h | 3 |
+| Planeta 8 | 5.0 h | 4 |
+| Planeta 9 | 6.2 h | 5 |
+| Planeta 10 e 100% das conquistas | 10.3 h | 7 |
+
+Muros planejados: P5→P6 e P6→P7 (~1 a 2 h cada, resolvidos com Colapsos e a árvore) e a subida final
+P9→P10 (~4 h). Jogador casual (2×15 min/dia) zera com as mesmas ~10 h, no dia ~21; jogador intenso (4 h/dia), no dia 3.
 
 ---
 
@@ -209,10 +221,10 @@ abre o cartão de detalhes embaixo; clicar de novo (ou no botão) compra.
 
 | Ramo | Nó | Efeito | Níveis |
 |---|---|---|---|
-| **Produção** | Herança Estelar | +10% produção por nível | 25 |
+| **Produção** | Herança Estelar | +10% produção por nível | 20 |
 | | Gravidade Escura | +25% no multiplicador de cada planeta | 3 |
 | | Eco do Horizonte | ×2 produção nos primeiros 10 min da run | 1 |
-| | Poder Residual | Matéria Escura não gasta dá +2% em vez de +1% | 1 |
+| | Poder Residual | o bônus da Matéria Escura guardada fica com o dobro da força | 1 |
 | **Clique** | Memória Muscular | clique ×2 por nível | 5 |
 | | Instinto Crítico | +2% de chance de crítico por nível | 5 |
 | | Auto-clicker | 1 / 3 / 5 / 10 cliques automáticos por segundo | 4 |
@@ -229,7 +241,7 @@ abre o cartão de detalhes embaixo; clicar de novo (ou no botão) compra.
 | | Base em Glacius | começa no planeta 3 | 1 |
 | | Base em Vulcanis | começa no planeta 4 | 1 |
 | | Base em Aurora | começa no planeta 5, já com o Colapso liberado | 1 |
-| **Descanso** | Ganho Offline | ganha 25 / 50 / 75 / 100% da produção offline (sem o nó: 10%) | 4 |
+| **Descanso** | Ganho Offline | ganha 20 / 30 / 40 / 50% da produção offline (sem o nó: 10%) | 4 |
 | | Tempo Offline | limite offline de 2h → 4h → 8h → 24h | 3 |
 | **Cosmos** | Sinal para o Espaço | +15% de OVNIs por nível | 3 |
 | | Abdução Sortuda | OVNIs nunca dão a pior recompensa | 1 |
@@ -243,7 +255,7 @@ nessa quantidade; 0 = sem limite) e "gasta" (quanto da energia atual pode usar p
 
 ### 5.5 Zerar o jogo (100% das conquistas)
 
-As 69 conquistas cobrem tudo: 250 de cada item, todos os planetas, 250 OVNIs, 25 Colapsos, os 62 upgrades
+As 69 conquistas cobrem tudo: 150 de cada item, todos os planetas, 250 OVNIs, 20 Colapsos, os 62 upgrades
 ao mesmo tempo ("Tecnologia Total") e a árvore inteira no nível máximo ("Mestre do Horizonte").
 Ao fazer a última:
 

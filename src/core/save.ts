@@ -1,5 +1,6 @@
 import LZString from 'lz-string';
 import { criarEstadoInicial, VERSAO_SAVE, type Estado } from './estado';
+import { CONQUISTAS } from '../data/conquistas';
 
 const CHAVE = 'planet-clicker-v2';
 
@@ -17,7 +18,9 @@ function mesclar<T>(base: T, salvo: unknown): T {
 }
 
 function migrar(estado: Estado): Estado {
-  // Futuras versões do save são convertidas aqui.
+  // Conquistas que deixaram de existir (ex.: colapso_25 virou colapso_20) não contam mais.
+  const validas = new Set(CONQUISTAS.map((c) => c.id));
+  estado.conquistas = estado.conquistas.filter((id) => validas.has(id));
   estado.versao = VERSAO_SAVE;
   return estado;
 }

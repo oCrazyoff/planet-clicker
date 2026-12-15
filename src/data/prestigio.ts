@@ -8,7 +8,7 @@ export const NOS_PRESTIGIO: NoPrestigioDef[] = [
   {
     id: 'nucleo',
     nome: 'Singularidade',
-    descricao: 'O centro de tudo. Cada Matéria Escura guardada (não gasta) dá +1% de produção.',
+    descricao: 'O centro de tudo. A Matéria Escura guardada (não gasta) aumenta a produção: 100 dão ×2, 10 mil dão ×11.',
     ramo: 'centro',
     niveisMax: 1,
     custo: () => 0,
@@ -20,7 +20,7 @@ export const NOS_PRESTIGIO: NoPrestigioDef[] = [
     nome: 'Herança Estelar',
     descricao: '+10% de produção por nível.',
     ramo: 'producao',
-    niveisMax: 25,
+    niveisMax: 20,
     custo: geo(5, 1.6),
     requer: 'nucleo',
     icone: 'sparkles',
@@ -48,7 +48,7 @@ export const NOS_PRESTIGIO: NoPrestigioDef[] = [
   {
     id: 'residual',
     nome: 'Poder Residual',
-    descricao: 'Matéria Escura guardada dá +2% em vez de +1%.',
+    descricao: 'O bônus da Matéria Escura guardada fica com o dobro da força.',
     ramo: 'producao',
     niveisMax: 1,
     custo: () => 100,
@@ -172,7 +172,7 @@ export const NOS_PRESTIGIO: NoPrestigioDef[] = [
   {
     id: 'offline',
     nome: 'Ganho Offline',
-    descricao: 'Ganha 25 / 50 / 75 / 100% da produção enquanto está fora (sem: 10%).',
+    descricao: 'Ganha 20 / 30 / 40 / 50% da produção enquanto está fora (sem: 10%).',
     ramo: 'automacao',
     niveisMax: 4,
     custo: geo(10, 3),

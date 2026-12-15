@@ -95,7 +95,7 @@ describe('jogo', () => {
     j.estado.energia = 4e9;
     j.estado.itens.foguete = 20;
     expect(j.colapsar()).toBe(ganhoColapso(4e9));
-    expect(j.estado.materiaEscura).toBe(20);
+    expect(j.estado.materiaEscura).toBe(ganhoColapso(4e9));
     expect(j.estado.itens.foguete).toBe(0);
     expect(j.estado.noHorizonte).toBe(true);
     expect(j.comprarNo('kit')).toBe(true);
@@ -198,10 +198,10 @@ describe('zerar o jogo', () => {
     const j = new Jogo(criarEstadoInicial());
     const e = j.estado;
     for (const n of NOS_PRESTIGIO) e.prestigio[n.id] = n.niveisMax;
-    e.prestigio.heranca = 24;
+    e.prestigio.heranca = 19;
     j.checarConquistas();
     expect(e.conquistas).not.toContain('arvore_completa');
-    e.prestigio.heranca = 25;
+    e.prestigio.heranca = 20;
     j.checarConquistas();
     expect(e.conquistas).toContain('arvore_completa');
   });

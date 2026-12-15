@@ -32,6 +32,15 @@ export interface Calculo {
   desconto: number;
 }
 
+/**
+ * Bônus da Matéria Escura guardada (não gasta). Cresce com a raiz quadrada para não virar bola de neve:
+ * 100 ME = ×2, 10 K = ×11, 1 M = ×101 (com Poder Residual, o dobro do bônus).
+ */
+export function multMateriaGuardada(estado: Estado): number {
+  const k = nivel(estado, 'residual') > 0 ? 0.2 : 0.1;
+  return 1 + k * Math.sqrt(estado.materiaEscura);
+}
+
 export function multPlaneta(planeta: number, gravidade: number): number {
   const bonus = 0.25 * (1 + 0.25 * gravidade);
   return Math.pow(1 + bonus, planeta - 1);
@@ -109,8 +118,7 @@ export function calcular(estado: Estado): Calculo {
   freqOvni *= 1 + 0.15 * nivel(estado, 'sinal');
 
   const mPlaneta = multPlaneta(estado.planeta, nivel(estado, 'gravidade'));
-  const porMateria = nivel(estado, 'residual') > 0 ? 0.02 : 0.01;
-  const mPrestigio = (1 + 0.1 * nivel(estado, 'heranca')) * (1 + porMateria * estado.materiaEscura);
+  const mPrestigio = (1 + 0.1 * nivel(estado, 'heranca')) * multMateriaGuardada(estado);
   const porConquista = nivel(estado, 'colecionador') > 0 ? 0.02 : 0.01;
   const mConquistas = 1 + porConquista * estado.conquistas.length;
   const total = multGlobal * mPlaneta * mPrestigio * mConquistas;
@@ -282,7 +290,8 @@ export const ENERGIA_COLAPSO = 1e9;
 
 export function ganhoColapso(energiaRun: number): number {
   if (energiaRun < ENERGIA_COLAPSO) return 0;
-  return Math.floor(10 * Math.sqrt(energiaRun / ENERGIA_COLAPSO));
+  // raiz cúbica: dobrar o ganho pede 8× mais energia na run
+  return Math.floor(10 * Math.cbrt(energiaRun / ENERGIA_COLAPSO));
 }
 
 export function colapsoLiberado(estado: Estado): boolean {
@@ -307,7 +316,7 @@ export function statusNo(estado: Estado, id: NoId): StatusNo {
 // ---------- Offline ----------
 
 export function regrasOffline(estado: Estado): { pct: number; limiteHoras: number } {
-  const pct = [0.1, 0.25, 0.5, 0.75, 1][nivel(estado, 'offline')];
+  const pct = [0.1, 0.2, 0.3, 0.4, 0.5][nivel(estado, 'offline')];
   const limiteHoras = [2, 4, 8, 24][nivel(estado, 'tempoOffline')];
   return { pct, limiteHoras };
 }

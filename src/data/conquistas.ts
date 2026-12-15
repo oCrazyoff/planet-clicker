@@ -3,7 +3,7 @@ import { ITENS } from './itens';
 import { PLANETAS } from './planetas';
 
 const porItem: ConquistaDef[] = ITENS.flatMap((item) =>
-  [1, 50, 100, 250].map((qtd) => ({
+  [1, 50, 100, 150].map((qtd) => ({
     id: `item_${item.id}_${qtd}`,
     nome: qtd === 1 ? `Primeiro: ${item.nome}` : `${item.nome} ×${qtd}`,
     descricao: `Tenha ${qtd} ${item.nome}${qtd > 1 ? ' ao mesmo tempo' : ''}.`,
@@ -36,7 +36,7 @@ const planetas: ConquistaDef[] = PLANETAS.slice(1).map((p) => ({
 const outras: ConquistaDef[] = [
   { id: 'colapso_1', nome: 'Além do Horizonte', descricao: 'Faça seu primeiro Colapso.', icone: 'eclipse', condicao: { tipo: 'COLAPSOS', qtd: 1 } },
   { id: 'colapso_5', nome: 'Viajante do Vazio', descricao: 'Faça 5 Colapsos.', icone: 'eclipse', condicao: { tipo: 'COLAPSOS', qtd: 5 } },
-  { id: 'colapso_25', nome: 'Senhor das Singularidades', descricao: 'Faça 25 Colapsos.', icone: 'eclipse', condicao: { tipo: 'COLAPSOS', qtd: 25 } },
+  { id: 'colapso_20', nome: 'Senhor das Singularidades', descricao: 'Faça 20 Colapsos.', icone: 'eclipse', condicao: { tipo: 'COLAPSOS', qtd: 20 } },
   { id: 'colapso_rapido', nome: 'Pressa Gravitacional', descricao: 'Colapse menos de 15 minutos depois de renascer.', icone: 'stopwatch', condicao: { tipo: 'COLAPSO_RAPIDO', segundos: 900 } },
   { id: 'ovni_1', nome: 'Contato Imediato', descricao: 'Capture um OVNI.', icone: 'ufo', condicao: { tipo: 'OVNIS', qtd: 1 } },
   { id: 'ovni_10', nome: 'Caçador de OVNIs', descricao: 'Capture 10 OVNIs.', icone: 'ufo', condicao: { tipo: 'OVNIS', qtd: 10 } },
