@@ -125,6 +125,66 @@
     return () => obs.disconnect();
   });
 
+  // Gaveta: a setinha abre/fecha e a barra de cima pode ser arrastada (para cima cresce, para baixo diminui).
+  const FECHADA = 76; // altura da gaveta recolhida (barra da setinha + abas)
+  const CHAVE_ALTURA = 'planet-clicker-gaveta';
+  let alturaGaveta = $state<number | null>(lerAltura());
+  let arrastando = $state(false);
+  let arrasto: { id: number; y0: number; h0: number; moveu: boolean; yAnt: number; tAnt: number; vel: number } | null = null;
+
+  function lerAltura(): number | null {
+    const n = Number(localStorage.getItem(CHAVE_ALTURA));
+    return n > 0 ? n : null;
+  }
+  function alturaMax(): number {
+    return Math.round(innerHeight * 0.62); // não passa por cima dos botões do menu lateral
+  }
+  function alturaMin(): number {
+    return Math.min(170, alturaMax());
+  }
+
+  function apertarAlca(e: PointerEvent) {
+    if (innerWidth >= 820 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const h0 = loja.getBoundingClientRect().height;
+    arrasto = { id: e.pointerId, y0: e.clientY, h0, moveu: false, yAnt: e.clientY, tAnt: e.timeStamp, vel: 0 };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function moverAlca(e: PointerEvent) {
+    if (!arrasto || e.pointerId !== arrasto.id) return;
+    const dy = e.clientY - arrasto.y0;
+    if (!arrasto.moveu && Math.abs(dy) < 6) return;
+    if (!arrasto.moveu) {
+      arrasto.moveu = true;
+      arrastando = true;
+      ui.gavetaAberta = true; // durante o arrasto o conteúdo aparece conforme a gaveta sobe
+    }
+    const dt = e.timeStamp - arrasto.tAnt;
+    if (dt > 0) arrasto.vel = (e.clientY - arrasto.yAnt) / dt;
+    arrasto.yAnt = e.clientY;
+    arrasto.tAnt = e.timeStamp;
+    alturaGaveta = Math.max(FECHADA, Math.min(alturaMax(), arrasto.h0 - dy));
+  }
+  function soltarAlca(e: PointerEvent) {
+    if (!arrasto || e.pointerId !== arrasto.id) return;
+    const { moveu, h0, vel } = arrasto;
+    arrasto = null;
+    arrastando = false;
+    if (!moveu) {
+      ui.gavetaAberta = !ui.gavetaAberta; // toque simples: abre/fecha
+      return;
+    }
+    const h = alturaGaveta ?? h0;
+    // puxão rápido decide sozinho; senão, abaixo de um limite ela recolhe
+    if (vel > 0.6 || (vel > -0.6 && h < alturaMin() - 30)) {
+      ui.gavetaAberta = false;
+      alturaGaveta = h0 > FECHADA + 10 ? h0 : lerAltura();
+    } else {
+      ui.gavetaAberta = true;
+      alturaGaveta = Math.max(alturaMin(), h);
+      localStorage.setItem(CHAVE_ALTURA, String(Math.round(alturaGaveta)));
+    }
+  }
+
   function escolherAba(aba: 'itens' | 'upgrades') {
     if (ui.gavetaAberta && ui.abaMobile === aba) ui.gavetaAberta = false;
     else {
@@ -136,9 +196,27 @@
   const sel = $derived(v.ups.find((x) => x.u.id === selecionado)?.u ?? null);
 </script>
 
-<aside class="loja painel" class:aba-upgrades={ui.abaMobile === 'upgrades'} class:fechada={!ui.gavetaAberta} bind:this={loja}>
-  <button class="alca" onclick={() => (ui.gavetaAberta = !ui.gavetaAberta)} aria-label={ui.gavetaAberta ? 'Fechar loja' : 'Abrir loja'} aria-expanded={ui.gavetaAberta}>
-    <span></span>
+<aside
+  class="loja painel"
+  class:aba-upgrades={ui.abaMobile === 'upgrades'}
+  class:fechada={!ui.gavetaAberta}
+  class:arrastando
+  style:--altura-gaveta={alturaGaveta ? `${Math.min(alturaGaveta, alturaMax())}px` : null}
+  bind:this={loja}
+>
+  <button
+    class="alca"
+    onpointerdown={apertarAlca}
+    onpointermove={moverAlca}
+    onpointerup={soltarAlca}
+    onpointercancel={soltarAlca}
+    onclick={(e) => { if (e.detail === 0) ui.gavetaAberta = !ui.gavetaAberta; }}
+    aria-label={ui.gavetaAberta ? 'Recolher loja' : 'Abrir loja'}
+    aria-expanded={ui.gavetaAberta}
+  >
+    <span class="seta" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </span>
   </button>
   <div class="abas-mobile">
     <button class:ativo={ui.gavetaAberta && ui.abaMobile === 'itens'} onclick={() => escolherAba('itens')}>
@@ -661,28 +739,51 @@
       right: 8px;
       bottom: 8px;
       width: auto;
-      height: 44%;
+      height: var(--altura-gaveta, 44%);
       transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
+    .loja.arrastando {
+      transition: none;
+    }
     .loja.fechada {
-      height: 64px;
+      height: 76px;
     }
     .loja.fechada .upgrades,
     .loja.fechada .itens {
       visibility: hidden;
     }
+    /* barra de cima inteira: toque abre/fecha, arrastar muda o tamanho */
     .alca {
       display: grid;
       place-items: center;
-      height: 16px;
+      height: 30px;
       width: 100%;
       flex-shrink: 0;
+      touch-action: none;
+      cursor: grab;
+      -webkit-tap-highlight-color: transparent;
     }
-    .alca span {
-      width: 42px;
-      height: 4px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.28);
+    .loja.arrastando .alca {
+      cursor: grabbing;
+    }
+    .seta {
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 24px;
+      margin-top: 4px;
+      border-radius: 12px;
+      color: var(--texto);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.3s ease, background 0.15s;
+    }
+    .alca:active .seta {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    /* aberta: seta para baixo (vai descer); fechada: seta para cima (vai subir) */
+    .loja.fechada .seta {
+      transform: rotate(180deg);
     }
     .abas-mobile {
       display: flex;

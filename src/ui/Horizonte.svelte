@@ -19,6 +19,8 @@
   let largura = $state(800);
   let altura = $state(600);
   let selecionado = $state<NoId>('nucleo');
+  // altura do cartão de detalhe: no celular a Matéria Escura fica logo acima dele, sem ficar por baixo
+  let alturaDetalhe = $state(0);
   // svelte-ignore state_referenced_locally
   const primeiraVez = !jogo.estado.horizonteVisto && !previa;
 
@@ -153,7 +155,7 @@
 
 <svelte:window onpointermove={aoMover} onpointerup={aoSoltar} onpointercancel={aoSoltar} />
 <div class="horizonte" class:previa bind:clientWidth={largura} bind:clientHeight={altura}>
-  <div class="me-total">
+  <div class="me-total" style:--det="{alturaDetalhe}px">
     <span class="num me"><Icone n="eclipse" /> {fmt(v.me, 0)}</span>
     <span class="rotulo">Matéria Escura</span>
   </div>
@@ -216,7 +218,7 @@
     <button onclick={() => { mexeu = false; centralizar(); }} aria-label="Centralizar"><Icone n="p-centralizar" /></button>
   </div>
 
-  <div class="detalhe painel" style:--cor={posicoes[selecionado].cor}>
+  <div class="detalhe painel" style:--cor={posicoes[selecionado].cor} bind:offsetHeight={alturaDetalhe}>
     <span class="det-ic"><Icone n={sel.def.icone} cor="var(--cor)" /></span>
     <div class="det-texto">
       <div class="det-nome">
@@ -567,7 +569,8 @@
     .me-total {
       position: absolute;
       top: auto;
-      bottom: 210px;
+      /* logo acima do cartão de detalhe (que fica a 76px do chão) */
+      bottom: calc(76px + var(--det) + 8px);
       left: 16px;
     }
     .detalhe {
