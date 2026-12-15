@@ -15,6 +15,16 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.1.1',
+    data: '2026-12-15',
+    resumo: 'A loja do celular ficou mais fácil de abrir, fechar e ajustar.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Loja do celular com botão de setinha para abrir e fechar' },
+      { tipo: 'novo', texto: 'Arraste a barra da loja para cima ou para baixo para escolher o tamanho (ele fica salvo)' },
+      { tipo: 'correcao', texto: 'No Horizonte, a Matéria Escura não fica mais escondida atrás da explicação da melhoria' },
+    ],
+  },
+  {
     versao: '2.1.0',
     data: '2026-12-15',
     resumo: 'Chegou a chuva de meteoros! Defenda o seu planeta e não perca energia.',
