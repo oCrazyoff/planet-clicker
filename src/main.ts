@@ -3,6 +3,18 @@ import './estilos/tema.css';
 import App from './ui/App.svelte';
 import { jogo, palco } from './app';
 
+// Versão de teste (branch `teste`, publicada em /teste/): avisa no título e com um selo na tela.
+if (import.meta.env.VITE_TESTE) {
+  document.title = '[TESTE] ' + document.title;
+  const selo = document.createElement('div');
+  selo.textContent = 'TESTE';
+  selo.style.cssText =
+    'position:fixed;top:calc(6px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));' +
+    'z-index:9999;pointer-events:none;padding:2px 6px;border-radius:6px;background:#f59e0b;color:#111;' +
+    'font:700 10px/1.4 Inter,sans-serif;letter-spacing:.08em;opacity:.85';
+  document.body.appendChild(selo);
+}
+
 const app = mount(App, { target: document.getElementById('app')! });
 
 // Ferramentas de debug só no modo de desenvolvimento (npm run dev):

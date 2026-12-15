@@ -1,0 +1,19 @@
+name: Versão de teste
+
+# Um push na branch `teste` republica o site pela main (raiz = main, /teste/ = teste).
+on:
+  push:
+    branches: [teste]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar o deploy na main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "${{ github.repository }}" --ref main

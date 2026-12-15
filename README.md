@@ -65,3 +65,15 @@ O design completo está em [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
 
 Um push na `main` roda os testes, gera o build e publica no GitHub Pages
 (ative em *Settings → Pages → Source: GitHub Actions*).
+
+### Versão de teste
+
+A branch `teste` é publicada junto, na subpasta `/teste/` do mesmo site
+(`https://<usuario>.github.io/planet-clicker/teste/`). Um push nela dispara o deploy pela `main`,
+que gera as duas versões. A versão de teste mostra um selo "TESTE", tem `[TESTE]` no título
+e usa outro save (`planet-clicker-v2-teste`), então não mexe no progresso da versão normal.
+
+Fluxo: as mudanças vão para a `teste`, são testadas no celular pelo link de teste e,
+aprovadas, entram na `main` por pull request.
+
+Para gerar a versão de teste localmente: `VITE_TESTE=1 npm run build`.
