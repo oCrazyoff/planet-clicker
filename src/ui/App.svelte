@@ -41,6 +41,8 @@
       centro: pronto ? palco.centroTela() : null,
       debug: e.opcoes.debug,
       agentes: nivel(e, 'agentes') > 0 || nivel(e, 'gerente') > 0,
+      meteoros: pronto && ui.chuva ? palco.meteorosRestantes() : 0,
+      gaveta: pronto ? palco.alturaGaveta() : 0,
     };
   });
 
@@ -107,7 +109,6 @@
           if (!jogo.chuvaAtiva) return;
           perdaChuva = 0;
           ui.chuva = true;
-          mostrarBanner({ titulo: 'Chuva de meteoros!', sub: 'Alerta', texto: 'Toque nos meteoros antes que atinjam o planeta', cor: '#ff5a4f' }, 3200);
         });
       }),
       ev.on('meteoroAtingiu', ({ perda }) => (perdaChuva += perda)),
@@ -232,6 +233,11 @@
 
 {#if ui.chuva && !ui.animando}
   <div class="alerta-chuva"></div>
+  <div class="aviso-chuva" style:--x="{v.centro?.x ?? 0}px" style:--gaveta="{v.gaveta}px" role="alert">
+    <span class="ic"><Icone n="meteor-impact" /></span>
+    <span><b>Chuva de meteoros!</b> Toque neles</span>
+    <span class="resta num">{v.meteoros}</span>
+  </div>
 {/if}
 
 {#if ui.banner}
@@ -373,6 +379,54 @@
   @keyframes alerta {
     50% {
       opacity: 0.35;
+    }
+  }
+  /* aviso compacto da chuva: fica logo abaixo do HUD, sem cobrir o planeta */
+  .aviso-chuva {
+    position: fixed;
+    top: 232px;
+    left: var(--x);
+    translate: -50% 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 999px;
+    background: rgba(40, 10, 14, 0.88);
+    border: 1px solid #ff5a4f;
+    color: #ffd9d6;
+    font-size: 13px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 0 18px rgba(255, 90, 79, 0.45);
+    animation: aviso-entra 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), pulsar-aviso 1.1s ease-in-out 0.35s infinite;
+  }
+  .aviso-chuva b {
+    color: #ff7a70;
+  }
+  .aviso-chuva .ic {
+    font-size: 16px;
+    color: #ff8a1f;
+  }
+  .aviso-chuva .resta {
+    min-width: 24px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #ff5a4f;
+    color: #1a0607;
+    font-weight: 800;
+    text-align: center;
+  }
+  @keyframes aviso-entra {
+    from {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.9);
+    }
+  }
+  @keyframes pulsar-aviso {
+    50% {
+      box-shadow: 0 0 4px rgba(255, 90, 79, 0.2);
     }
   }
   .banner {
@@ -532,6 +586,14 @@
     .banner {
       right: 0;
       top: 18%;
+    }
+    /* no celular fica logo acima da loja, longe de onde os meteoros entram */
+    .aviso-chuva {
+      top: auto;
+      bottom: calc(var(--gaveta) + 10px);
+      left: 50%;
+      font-size: 12px;
+      padding: 5px 6px 5px 10px;
     }
     .toasts {
       left: 8px;

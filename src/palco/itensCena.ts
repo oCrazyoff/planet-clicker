@@ -415,6 +415,9 @@ export class ItensCena {
   private disparo(): void {
     const c = this.canhoes[Math.floor(this.contadorCliques / 25) % this.canhoes.length];
     const dir = Math.atan2(-c.y, -c.x);
+    // se o canhão estava mirando um meteoro, volta para o planeta antes de atirar
+    gsap.killTweensOf(c, 'rotation');
+    c.rotation = dir;
     const ponta = { x: c.x + Math.cos(dir) * 32, y: c.y + Math.sin(dir) * 32 };
     const alvo = { x: -Math.cos(dir) * 100, y: -Math.sin(dir) * 100 };
     gsap.timeline()

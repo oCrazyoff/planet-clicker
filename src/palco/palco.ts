@@ -41,6 +41,14 @@ interface Meteoro {
   mirado: boolean;
 }
 
+/** Ângulo equivalente a `alvo` mais perto de `atual` (gira pelo caminho curto). */
+function girarPara(atual: number, alvo: number): number {
+  let d = (alvo - atual) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return atual + d;
+}
+
 export class Palco {
   app = new Application();
   private jogo!: Jogo;
@@ -457,6 +465,7 @@ export class Palco {
     sons.tocar('alerta');
     this.tremer(4);
     this.chuva = { total: qtd, atingidos: 0, timerCanhao: 1.5 };
+    this.canhoesOcupados.clear();
     const W = this.app.screen.width;
     const mobile = W < BREAK_MOBILE;
     const R = this.escala * 100;
@@ -490,6 +499,16 @@ export class Palco {
       this.camadaMeteoros.addChild(c);
       this.meteoros.push(m);
     }
+  }
+
+  /** Altura da gaveta da loja no celular (0 no computador). */
+  alturaGaveta(): number {
+    return this.gaveta;
+  }
+
+  /** Meteoros que ainda vão cair ou estão caindo (para o aviso na tela). */
+  meteorosRestantes(): number {
+    return this.meteoros.length;
   }
 
   /** Distância do centro do planeta até a borda da área visível, na direção `ang`. */
@@ -544,7 +563,10 @@ export class Palco {
     this.meteoros = [];
   }
 
-  /** Os canhões ajudam na defesa: cada um atira num meteoro de tempos em tempos. */
+  /** Canhões girando para mirar (não aceitam outro alvo até voltar). */
+  private canhoesOcupados = new Set<Container>();
+
+  /** Os canhões ajudam na defesa: giram até o meteoro, atiram e voltam a mirar o planeta. */
   private canhoesAtiram(dt: number): void {
     const canhoes = this.itens.pontasCanhoes();
     if (!canhoes.length) return;
@@ -555,22 +577,39 @@ export class Palco {
       .filter((m) => m.espera <= 0 && !m.mirado && m.x > x0 && m.x < x1 && m.y > y0)
       .sort((a, b) => Math.hypot(a.x - this.centro.x, a.y - this.centro.y) - Math.hypot(b.x - this.centro.x, b.y - this.centro.y))[0];
     if (!alvo) return;
+    // o canhão livre mais perto do meteoro
+    const pos = this.mundo.toLocal(new Point(alvo.x, alvo.y));
+    const livres = canhoes.filter((k) => !this.canhoesOcupados.has(k.c));
+    if (!livres.length) return;
+    const can = livres.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))[0];
     this.chuva.timerCanhao = 3 / canhoes.length;
-    const can = canhoes[Math.floor(Math.random() * canhoes.length)];
-    const ponta = this.mundo.toGlobal(new Point(can.x, can.y));
     alvo.mirado = true;
-    sons.tocar('laser', { volume: 0.6 });
-    const laser = new Graphics();
-    laser.blendMode = 'add';
-    laser.moveTo(ponta.x, ponta.y).lineTo(alvo.x, alvo.y).stroke({ width: 8, color: 0xffe066, alpha: 0.45 });
-    laser.moveTo(ponta.x, ponta.y).lineTo(alvo.x, alvo.y).stroke({ width: 2.5, color: 0xffffff });
-    this.camadaMeteoros.addChild(laser);
-    gsap.to(laser, { alpha: 0, duration: 0.3, onComplete: () => laser.destroy() });
-    // o canhão gira para o alvo
-    const local = this.mundo.toLocal(new Point(alvo.x, alvo.y));
-    can.c.rotation = Math.atan2(local.y - can.y, local.x - can.x);
-    gsap.to(can.c, { rotation: Math.atan2(-can.y, -can.x), duration: 0.8, delay: 0.3, ease: 'power2.inOut' });
-    this.destruirMeteoro(alvo);
+    this.canhoesOcupados.add(can.c);
+    const c = can.c;
+    const angAlvo = () => {
+      const p = this.mundo.toLocal(new Point(alvo.x, alvo.y));
+      return Math.atan2(p.y - c.y, p.x - c.x);
+    };
+    gsap.killTweensOf(c, 'rotation');
+    gsap.timeline({ onComplete: () => this.canhoesOcupados.delete(c) })
+      .to(c, { rotation: girarPara(c.rotation, angAlvo()), duration: 0.2, ease: 'power2.out' })
+      .call(() => {
+        if (c.destroyed) return;
+        if (!this.meteoros.includes(alvo)) return; // o jogador pegou antes
+        // acerta a mira no meteoro (ele andou durante o giro) e atira da ponta do cano
+        const ang = angAlvo();
+        c.rotation = ang;
+        const ponta = this.mundo.toGlobal(new Point(c.x + Math.cos(ang) * 32 * c.scale.x, c.y + Math.sin(ang) * 32 * c.scale.x));
+        sons.tocar('laser', { volume: 0.6 });
+        const laser = new Graphics();
+        laser.blendMode = 'add';
+        laser.moveTo(ponta.x, ponta.y).lineTo(alvo.x, alvo.y).stroke({ width: 8, color: 0xffe066, alpha: 0.45 });
+        laser.moveTo(ponta.x, ponta.y).lineTo(alvo.x, alvo.y).stroke({ width: 2.5, color: 0xffffff });
+        this.camadaMeteoros.addChild(laser);
+        gsap.to(laser, { alpha: 0, duration: 0.3, onComplete: () => laser.destroy() });
+        this.destruirMeteoro(alvo);
+      })
+      .to(c, { rotation: () => girarPara(c.rotation, Math.atan2(-c.y, -c.x)), duration: 0.5, ease: 'power2.inOut' }, '+=0.35');
   }
 
   private atualizarMeteoros(dt: number): void {
