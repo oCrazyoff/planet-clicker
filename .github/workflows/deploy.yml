@@ -1,5 +1,11 @@
 name: Publicar no GitHub Pages
 
+# Publica as duas versões juntas no mesmo site:
+#   main  -> raiz      (https://<usuario>.github.io/planet-clicker/)
+#   teste -> /teste/   (https://<usuario>.github.io/planet-clicker/teste/)
+# Um push na `teste` não publica direto: o workflow "Versão de teste" chama este aqui na main,
+# assim o deploy sempre sai da main e não precisa liberar outra branch no ambiente github-pages.
+
 on:
   push:
     branches: [main]
@@ -12,23 +18,55 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+      - name: Baixar a branch teste (se existir)
+        id: teste
+        run: |
+          if git ls-remote --exit-code --heads "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" teste >/dev/null; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.teste.outputs.existe == 'true'
+        with:
+          ref: teste
+          path: teste
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          cache-dependency-path: main/package-lock.json
+
+      - name: Build da main
+        working-directory: main
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Build da teste
+        if: steps.teste.outputs.existe == 'true'
+        working-directory: teste
+        env:
+          VITE_TESTE: '1'
+        run: |
+          npm ci
+          npm test
+          npm run build -- --outDir ../main/dist/teste --emptyOutDir false
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: main/dist
 
   deploy:
     needs: build

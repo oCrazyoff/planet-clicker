@@ -2,7 +2,8 @@ import LZString from 'lz-string';
 import { criarEstadoInicial, VERSAO_SAVE, type Estado } from './estado';
 import { CONQUISTAS } from '../data/conquistas';
 
-const CHAVE = 'planet-clicker-v2';
+// A versão de teste (/teste/) fica no mesmo domínio: usa outro save para não mexer no progresso real.
+const CHAVE = import.meta.env.VITE_TESTE ? 'planet-clicker-v2-teste' : 'planet-clicker-v2';
 
 /** Junta o save com o estado inicial, para saves antigos ganharem campos novos. */
 function mesclar<T>(base: T, salvo: unknown): T {
