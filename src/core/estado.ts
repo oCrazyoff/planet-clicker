@@ -81,6 +81,8 @@ export interface Estado {
   zeradoEm: number | null;
   /** Usou o menu de debug nesta partida (o tempo não vale como recorde). */
   usouDebug: boolean;
+  /** Última versão cujas novidades o jogador já viu ('' = nunca viu). */
+  versaoVista: string;
   /** Sobrevive ao "começar do zero". */
   recordes: { zerados: number; melhorTempo: number | null };
   salvoEm: number;
@@ -136,6 +138,7 @@ export function criarEstadoInicial(): Estado {
     zeradoEm: null,
     usouDebug: false,
     recordes: { zerados: 0, melhorTempo: null },
+    versaoVista: '',
     salvoEm: Date.now(),
   };
 }

@@ -3,6 +3,7 @@
   import { ui, toast } from './ui.svelte';
   import { exportarSave, importarSave } from '../core/save';
   import Icone from './Icone.svelte';
+  import { NOVIDADES, VERSAO_ATUAL } from '../data/novidades';
 
   const o = jogo.estado.opcoes;
   let volume = $state(o.volume);
@@ -95,6 +96,14 @@
 </div>
 
 <div class="grupo">
+  <h3>Versão</h3>
+  <div class="linha-versao">
+    <span>Você está na <b class="num">v{VERSAO_ATUAL}</b> <span class="dica">({NOVIDADES[0].data.split('-').reverse().join('/')})</span></span>
+    <button class="btn" onclick={() => (ui.modal = 'novidades')}><Icone n="scroll-unfurled" /> Ver novidades</button>
+  </div>
+</div>
+
+<div class="grupo">
   <h3>Save</h3>
   <p class="dica">O jogo salva sozinho a cada 30 segundos e quando você fecha a aba.</p>
   <textarea bind:value={codigo} rows="3" placeholder="Cole aqui um código de save para importar"></textarea>
@@ -108,7 +117,7 @@
 </div>
 
 <div class="rodape">
-  <button class="versao" onclick={tocarVersao}>Planet Clicker v2.0{debugLigado ? ' · debug ligado' : ''}</button>
+  <button class="versao" onclick={tocarVersao}>Planet Clicker v{VERSAO_ATUAL}{debugLigado ? ' · debug ligado' : ''}</button>
   <span>Ícones: game-icons.net (CC BY 3.0)</span>
 </div>
 
@@ -122,6 +131,14 @@
     color: var(--texto-fraco);
     border-top: 1px solid var(--borda);
     padding-top: 10px;
+  }
+  .linha-versao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 14px;
   }
   .versao {
     font-size: 11px;

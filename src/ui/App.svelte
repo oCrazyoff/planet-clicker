@@ -19,6 +19,8 @@
   import Debug from './Debug.svelte';
   import Agentes from './Agentes.svelte';
   import Zerou from './Zerou.svelte';
+  import Novidades from './Novidades.svelte';
+  import { NOVIDADES, VERSAO_ATUAL, novidadesDesde } from '../data/novidades';
   import { nivel } from '../core/estado';
   import Icone from './Icone.svelte';
   import { ITENS } from '../data/itens';
@@ -27,6 +29,23 @@
   let host: HTMLDivElement;
   let pronto = $state(false);
   let perdaChuva = 0;
+  let novidadesPendentes = $state(false);
+  let listaNovidades = $state(NOVIDADES.slice(0, 1));
+
+  // abre as novidades assim que não houver outra janela na frente (ex.: "bem-vindo de volta")
+  $effect(() => {
+    if (novidadesPendentes && ui.modal === null && !ui.animando && !ui.zerou) {
+      novidadesPendentes = false;
+      ui.modal = 'novidades';
+      jogo.estado.versaoVista = VERSAO_ATUAL;
+      salvarAgora();
+    }
+  });
+
+  function fecharNovidades() {
+    ui.modal = null;
+    listaNovidades = NOVIDADES.slice(0, 1);
+  }
 
   const v = $derived.by(() => {
     ui.t;
@@ -77,6 +96,12 @@
       if (offline.ganho > 0 && offline.segundos > 60) {
         ui.offline = offline;
         ui.modal = 'offline';
+      }
+      // Novidades: quem já jogava vê uma vez o que mudou; jogador novo só marca a versão como vista
+      if (jogadorNovo) jogo.estado.versaoVista = VERSAO_ATUAL;
+      else if (novidadesDesde(jogo.estado.versaoVista).length) {
+        listaNovidades = novidadesDesde(jogo.estado.versaoVista);
+        novidadesPendentes = true;
       }
     })();
 
@@ -272,6 +297,8 @@
   <Modal titulo="Mapa da galáxia" icone="p-mapa" largura="560px" aoFechar={() => (ui.modal = null)}><Mapa /></Modal>
 {:else if ui.modal === 'agentes'}
   <Modal titulo="Agentes Cósmicos" icone="robot-grab" largura="620px" aoFechar={() => (ui.modal = null)}><Agentes /></Modal>
+{:else if ui.modal === 'novidades'}
+  <Modal titulo="Novidades" icone="scroll-unfurled" largura="480px" aoFechar={fecharNovidades}><Novidades lista={listaNovidades} aoFechar={fecharNovidades} /></Modal>
 {:else if ui.modal === 'debug'}
   <Modal titulo="Modo debug" icone="bug-net" largura="640px" aoFechar={() => (ui.modal = null)}><Debug /></Modal>
 {:else if ui.modal === 'colapso'}

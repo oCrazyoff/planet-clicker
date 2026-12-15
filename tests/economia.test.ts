@@ -268,3 +268,17 @@ describe('chuva de meteoros', () => {
     expect(e.energia).toBeGreaterThan(antes);
   });
 });
+
+describe('novidades', () => {
+  it('mostra o que mudou desde a última versão vista', async () => {
+    const { NOVIDADES, VERSAO_ATUAL, novidadesDesde } = await import('../src/data/novidades');
+    expect(novidadesDesde(VERSAO_ATUAL)).toHaveLength(0);
+    expect(novidadesDesde('')).toEqual([NOVIDADES[0]]);
+    expect(new Set(NOVIDADES.map((n) => n.versao)).size).toBe(NOVIDADES.length);
+  });
+  it('save antigo, sem versão vista, recebe a janela de novidades', () => {
+    const e = criarEstadoInicial() as unknown as Record<string, unknown>;
+    delete e.versaoVista;
+    expect(desserializar(JSON.stringify(e)).versaoVista).toBe('');
+  });
+});
