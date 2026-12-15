@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Jogo } from '../src/core/jogo';
+import { Jogo, perdaMeteoro, qtdMeteoros } from '../src/core/jogo';
 import { calcular, custoItem, ganhoColapso, maxCompravel, multPlaneta } from '../src/core/economia';
 import { criarEstadoInicial } from '../src/core/estado';
 import { ITEM_POR_ID, ITENS } from '../src/data/itens';
@@ -219,5 +219,52 @@ describe('compra em lote', () => {
     const n = j.comprarTodosUpgrades();
     expect(n).toBeGreaterThan(3);
     expect(e.upgrades).toHaveLength(n);
+  });
+});
+
+describe('chuva de meteoros', () => {
+  it('cada meteoro leva 3% da energia, no máximo 30 s de produção', () => {
+    expect(perdaMeteoro(1000, 100, 1)).toBeCloseTo(30);
+    expect(perdaMeteoro(1e9, 100, 1)).toBe(3000);
+    expect(perdaMeteoro(0, 100, 1)).toBe(0);
+  });
+  it('cai mais meteoros nos planetas mais longe', () => {
+    expect(qtdMeteoros(2)).toBeLessThan(qtdMeteoros(9));
+  });
+  it('só começa a partir do planeta 2', () => {
+    const j = new Jogo(criarEstadoInicial());
+    let chuvas = 0;
+    j.eventos.on('chuva', () => chuvas++);
+    j.estado.proximaChuva = 1;
+    j.tick(2);
+    expect(chuvas).toBe(0);
+    j.estado.planeta = 2;
+    j.tick(2);
+    expect(chuvas).toBe(1);
+    expect(j.chuvaAtiva).toBe(true);
+  });
+  it('meteoro que bate tira energia; defesa perfeita dá bônus', () => {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.planeta = 2;
+    e.itens.drone = 10;
+    j.marcarSujo();
+    e.energia = 1e6;
+    expect(j.iniciarChuva()).toBe(true);
+    const perda = j.meteoroAtingiu();
+    expect(perda).toBeGreaterThan(0);
+    expect(e.energia).toBeCloseTo(1e6 - perda);
+    j.chuvaTerminou(10, 1);
+    expect(j.chuvaAtiva).toBe(false);
+
+    let bonus = 0;
+    j.eventos.on('chuvaFim', (r) => (bonus = r.bonus));
+    j.iniciarChuva();
+    const antes = e.energia;
+    j.meteoroDestruido();
+    expect(e.stats.meteoros).toBe(1);
+    j.chuvaTerminou(10, 0);
+    expect(bonus).toBeGreaterThan(0);
+    expect(e.energia).toBeGreaterThan(antes);
   });
 });

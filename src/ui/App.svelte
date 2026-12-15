@@ -21,9 +21,12 @@
   import Zerou from './Zerou.svelte';
   import { nivel } from '../core/estado';
   import Icone from './Icone.svelte';
+  import { ITENS } from '../data/itens';
+  import { concluir, noMaximo, precarregarImagens, progresso } from '../carregamento';
 
   let host: HTMLDivElement;
   let pronto = $state(false);
+  let perdaChuva = 0;
 
   const v = $derived.by(() => {
     ui.t;
@@ -55,7 +58,18 @@
       aplicarOpcoes();
       aplicarCorPlaneta(jogo.estado.planeta);
       const offline = jogo.aplicarOffline();
-      await palco.iniciar(host, jogo);
+      progresso(35, 'Carregando fontes e ilustrações…');
+      const imagens = ITENS.map((i) => `arte/${i.id}.webp`);
+      await Promise.all([
+        noMaximo(document.fonts?.ready ?? Promise.resolve(), 4000),
+        noMaximo(precarregarImagens(imagens, (n) => progresso(35 + (n / imagens.length) * 35)), 6000),
+      ]);
+      progresso(75, 'Montando o planeta…');
+      try {
+        await palco.iniciar(host, jogo);
+      } finally {
+        concluir();
+      }
       pronto = true;
       iniciarLoop(() => ui.t++);
       if (offline.ganho > 0 && offline.segundos > 60) {
@@ -86,6 +100,30 @@
               ? `Produção ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s!`
               : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
         toast({ icone: 'ufo', titulo: 'OVNI capturado!', texto, cor: 'var(--verde)' });
+      }),
+      ev.on('chuva', () => {
+        // o palco pode cancelar a chuva (aba escondida, animação): só avisa se ela começou mesmo
+        queueMicrotask(() => {
+          if (!jogo.chuvaAtiva) return;
+          perdaChuva = 0;
+          ui.chuva = true;
+          mostrarBanner({ titulo: 'Chuva de meteoros!', sub: 'Alerta', texto: 'Toque nos meteoros antes que atinjam o planeta', cor: '#ff5a4f' }, 3200);
+        });
+      }),
+      ev.on('meteoroAtingiu', ({ perda }) => (perdaChuva += perda)),
+      ev.on('chuvaFim', ({ total, atingidos, bonus, cancelada }) => {
+        ui.chuva = false;
+        if (cancelada || total === 0) return;
+        if (bonus > 0) {
+          toast({ icone: 'shield', titulo: 'Defesa perfeita!', texto: `Nenhum meteoro passou. Bônus de ${fmt(bonus)} de energia.`, cor: 'var(--verde)' });
+        } else {
+          toast({
+            icone: 'meteor-impact',
+            titulo: 'A chuva passou',
+            texto: `${atingidos} de ${total} meteoros atingiram o planeta (−${fmt(perdaChuva)} de energia).`,
+            cor: '#ff5a4f',
+          });
+        }
       }),
       ev.on('planetaDescoberto', ({ indice }) => {
         const def = planetaDef(indice);
@@ -192,6 +230,10 @@
   {/if}
 {/if}
 
+{#if ui.chuva && !ui.animando}
+  <div class="alerta-chuva"></div>
+{/if}
+
 {#if ui.banner}
   {#key ui.banner}
     <div class="banner" style:--cor={ui.banner.cor}>
@@ -278,9 +320,6 @@
   <Zerou aoContinuar={continuarDepoisDoFinal} />
 {/if}
 
-{#if !pronto}
-  <div class="carregando titulo">Planet Clicker</div>
-{/if}
 
 <style>
   .palco {
@@ -321,6 +360,19 @@
   @keyframes flutuar {
     50% {
       translate: 0 -6px;
+    }
+  }
+  .alerta-chuva {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    box-shadow: inset 0 0 90px rgba(255, 70, 60, 0.55);
+    animation: alerta 1.1s ease-in-out infinite;
+  }
+  @keyframes alerta {
+    50% {
+      opacity: 0.35;
     }
   }
   .banner {
@@ -463,14 +515,6 @@
     display: flex;
     gap: 10px;
     justify-content: flex-end;
-  }
-  .carregando {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    font-size: 28px;
-    color: var(--texto-suave);
   }
   @media (max-width: 820px) {
     .menu {

@@ -10,8 +10,45 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      /* Tela de carregamento: aparece antes de qualquer JS (o pacote do jogo, as fontes e o WebGL ainda estão chegando). */
+      html, body { margin: 0; background: #0b0e1a; }
+      #carregamento {
+        position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 26px; background: radial-gradient(ellipse at 50% 40%, #1a1f3d 0%, #0b0e1a 70%); color: #e8ecff;
+        font-family: Inter, system-ui, sans-serif; transition: opacity .5s ease, visibility .5s; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      }
+      #carregamento.saindo { opacity: 0; visibility: hidden; }
+      #carregamento .sistema { position: relative; width: 140px; height: 140px; }
+      #carregamento .astro {
+        position: absolute; inset: 38px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #7df0c6 0%, #2fa58c 35%, #1d4f8f 70%, #0f2550 100%);
+        box-shadow: 0 0 40px rgba(79, 209, 255, .45), inset -10px -10px 20px rgba(0, 0, 0, .45);
+        animation: pc-pulso 2.4s ease-in-out infinite;
+      }
+      #carregamento .orbita { position: absolute; inset: 0; border: 1px dashed rgba(156, 192, 255, .3); border-radius: 50%; animation: pc-gira 2.2s linear infinite; }
+      #carregamento .orbita::after {
+        content: ''; position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+        background: #ffc857; box-shadow: 0 0 12px #ffc857;
+      }
+      #carregamento .orbita.b { inset: 18px; animation-duration: 3.4s; animation-direction: reverse; }
+      #carregamento .orbita.b::after { background: #4fd1ff; box-shadow: 0 0 12px #4fd1ff; width: 7px; height: 7px; margin-left: -3.5px; top: -3.5px; }
+      #carregamento h1 { margin: 0; font: 900 clamp(22px, 7vw, 34px) Orbitron, Inter, sans-serif; letter-spacing: .06em; text-shadow: 0 0 24px rgba(79, 209, 255, .5); }
+      #carregamento .barra { width: min(260px, 70vw); height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+      #carregamento .barra i { display: block; height: 100%; width: 8%; border-radius: inherit; background: linear-gradient(90deg, #4fd1ff, #b388ff); transition: width .35s ease; }
+      #carregamento p { margin: -12px 0 0; font-size: 13px; color: #9aa3c7; min-height: 1.3em; }
+      @keyframes pc-gira { to { transform: rotate(360deg); } }
+      @keyframes pc-pulso { 50% { transform: scale(1.05); } }
+      @media (prefers-reduced-motion: reduce) { #carregamento .orbita, #carregamento .astro { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="carregamento" role="status" aria-live="polite">
+      <div class="sistema"><div class="orbita"></div><div class="orbita b"></div><div class="astro"></div></div>
+      <h1>Planet Clicker</h1>
+      <div class="barra"><i></i></div>
+      <p>Carregando o sistema solar…</p>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

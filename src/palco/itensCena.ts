@@ -177,7 +177,7 @@ export class ItensCena {
       const i = this.satelites.length;
       const c = desenharSatelite();
       const feixe = new Graphics();
-      feixe.zIndex = 2;
+      feixe.zIndex = 8.4;
       this.cena.addChild(feixe);
       this.adicionar(c, 3);
       this.satelites.push({
@@ -327,6 +327,11 @@ export class ItensCena {
     if (this.martelos.length && n % 10 === 0) this.martelada();
     if (this.canhoes.length && n % 25 === 0) this.disparo();
     if (this.anelLanca && n % 50 === 0) this.pulso();
+  }
+
+  /** Pontas dos canhões (coordenadas do mundo), para atirar nos meteoros. */
+  pontasCanhoes(): { x: number; y: number; c: Container }[] {
+    return this.canhoes.map((c) => ({ x: c.x, y: c.y, c }));
   }
 
   /** Ponto de impacto de uma luva (para o número flutuante do auto-clique). */
@@ -507,7 +512,8 @@ export class ItensCena {
       const y = ox * Math.sin(s.incl) + oy * Math.cos(s.incl);
       s.c.position.set(x, y);
       const atras = Math.sin(s.ang) < 0;
-      s.c.zIndex = atras ? -3 : 3;
+      // na frente do planeta passa por cima das bases e dos foguetes (z 3 e 4); atrás, por baixo de tudo
+      s.c.zIndex = atras ? -3 : 8.5;
       s.c.scale.set(atras ? 0.75 : 1);
       s.c.alpha = atras ? 0.7 : 1;
       s.c.luz.alpha = Math.sin(t * 5 + s.a) > 0.6 ? 1 : 0.15;

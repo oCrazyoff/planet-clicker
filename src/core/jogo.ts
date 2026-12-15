@@ -28,6 +28,19 @@ import { CONQUISTAS } from '../data/conquistas';
 import { ESPERA_GERENTE, NO_POR_ID, NOS_PRESTIGIO } from '../data/prestigio';
 import { ULTIMO_PLANETA } from '../data/planetas';
 
+/** Quantos meteoros caem numa chuva: mais a cada planeta. */
+export function qtdMeteoros(planeta: number): number {
+  return 8 + Math.min(planeta, 10);
+}
+
+/**
+ * Energia que um meteoro leva: 3% da energia guardada, mas no máximo 30 s de produção
+ * (ou 30 cliques, no começo do jogo), para não destruir uma poupança grande de uma vez.
+ */
+export function perdaMeteoro(energia: number, eps: number, clique: number): number {
+  return Math.max(0, Math.min(energia * 0.03, Math.max(eps * 30, clique * 30)));
+}
+
 export type QtdCompra = 1 | 10 | 100 | 'max';
 
 export class Jogo {
@@ -36,6 +49,8 @@ export class Jogo {
   /** Combo atual (1 = sem combo). Não é salvo. */
   combo = 1;
   ovniAtivo = false;
+  /** Chuva de meteoros acontecendo (não é salvo). */
+  chuvaAtiva = false;
   /** Multiplica a passagem do tempo (menu de debug). */
   velocidade = 1;
 
@@ -239,6 +254,55 @@ export class Jogo {
     return recompensa;
   }
 
+  // ---------- Chuva de meteoros (evento ruim) ----------
+
+  private agendarChuva(): void {
+    this.estado.proximaChuva = 180 + Math.random() * 150;
+  }
+
+  /** Começa uma chuva agora (também usado pelo menu de debug). */
+  iniciarChuva(): boolean {
+    if (this.chuvaAtiva || this.estado.noHorizonte) return false;
+    this.chuvaAtiva = true;
+    this.agendarChuva();
+    this.eventos.emit('chuva', { qtd: qtdMeteoros(this.estado.planeta) });
+    return true;
+  }
+
+  /** Energia que cada meteoro não defendido leva. */
+  perdaMeteoro(): number {
+    return perdaMeteoro(this.estado.energia, this.epsAtual(), this.cliqueAtual());
+  }
+
+  /** Um meteoro bateu no planeta: perde energia (nunca abaixo de zero). */
+  meteoroAtingiu(): number {
+    const e = this.estado;
+    const perda = Math.min(e.energia, this.perdaMeteoro());
+    e.energia -= perda;
+    this.eventos.emit('meteoroAtingiu', { perda });
+    return perda;
+  }
+
+  /** O jogador (ou um canhão) destruiu um meteoro: os fragmentos valem um clique. */
+  meteoroDestruido(): number {
+    const valor = this.cliqueAtual();
+    this.estado.stats.meteoros++;
+    this.ganhar(valor);
+    return valor;
+  }
+
+  /** O palco avisa quando a chuva acaba. Defender todos dá um bônus. */
+  chuvaTerminou(total: number, atingidos: number, cancelada = false): void {
+    if (!this.chuvaAtiva) return;
+    this.chuvaAtiva = false;
+    let bonus = 0;
+    if (!cancelada && total > 0 && atingidos === 0) {
+      bonus = Math.max(this.epsAtual() * 30, this.cliqueAtual() * 15);
+      this.ganhar(bonus);
+    }
+    this.eventos.emit('chuvaFim', { total, atingidos, bonus, cancelada });
+  }
+
   // ---------- Prestígio ----------
 
   ganhoColapso(): number {
@@ -276,6 +340,7 @@ export class Jogo {
     e.stats.criticosRun = 0;
     e.stats.tempoRun = 0;
     e.buffs = [];
+    this.chuvaAtiva = false;
     this.combo = 1;
     e.planeta = 1;
     this.planetaAvisado = 0;
@@ -364,6 +429,12 @@ export class Jogo {
         this.agendarOvni();
         this.eventos.emit('ovni', { frota: Math.random() < this.calc.chanceFrota });
       }
+    }
+
+    // Chuva de meteoros (planeta 2 em diante, nunca junto com o OVNI)
+    if (e.planeta >= 2 && !this.chuvaAtiva && !this.ovniAtivo) {
+      e.proximaChuva -= dt;
+      if (e.proximaChuva <= 0) this.iniciarChuva();
     }
 
     this.timerConquistas += dt;

@@ -141,7 +141,9 @@
     <span></span>
   </button>
   <div class="abas-mobile">
-    <button class:ativo={ui.gavetaAberta && ui.abaMobile === 'itens'} onclick={() => escolherAba('itens')}>Itens</button>
+    <button class:ativo={ui.gavetaAberta && ui.abaMobile === 'itens'} onclick={() => escolherAba('itens')}>
+      Itens {#if v.itens.some((x) => x.visto && x.podeComprar)}<span class="ponto"></span>{/if}
+    </button>
     <button class:ativo={ui.gavetaAberta && ui.abaMobile === 'upgrades'} onclick={() => escolherAba('upgrades')}>
       Upgrades {#if v.ups.some((x) => x.pode)}<span class="ponto"></span>{/if}
     </button>

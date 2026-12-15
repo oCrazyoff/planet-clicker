@@ -103,6 +103,12 @@
     ui.modal = null;
   }
 
+  function chuva() {
+    ui.modal = null;
+    // espera o modal fechar para a chuva não ser cancelada
+    setTimeout(() => jogo.iniciarChuva(), 100);
+  }
+
   function desligar() {
     jogo.estado.opcoes.debug = false;
     jogo.velocidade = 1;
@@ -175,6 +181,7 @@
     {/each}
     <button class="btn" onclick={() => ovni(false)}><Icone n="ufo" /> OVNI</button>
     <button class="btn" onclick={() => ovni(true)}><Icone n="ufo" /> Frota</button>
+    <button class="btn" onclick={chuva}><Icone n="meteor-impact" /> Chuva de meteoros</button>
   </div>
 </section>
 

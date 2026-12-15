@@ -21,6 +21,7 @@
       ['Itens comprados', fmtInteiro(ITENS.reduce((t, i) => t + e.itens[i.id], 0))],
       ['Upgrades comprados', `${e.upgrades.length}/62`],
       ['OVNIs capturados', fmtInteiro(s.ovnis)],
+      ['Meteoros destruídos', fmtInteiro(s.meteoros)],
       ['Tempo nesta run', fmtTempo(s.tempoRun)],
       ['Tempo jogado', fmtTempo(s.tempoJogado)],
       ['Planeta mais longe', `${e.planetaMaxVida}`],

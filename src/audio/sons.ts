@@ -17,7 +17,10 @@ export type NomeSom =
   | 'colapso'
   | 'renascer'
   | 'no'
-  | 'menu';
+  | 'menu'
+  | 'alerta'
+  | 'meteoro'
+  | 'impacto';
 
 class Sons {
   private ctx: AudioContext | null = null;
@@ -160,6 +163,24 @@ class Sons {
         break;
       case 'menu':
         this.osc('triangle', 880, agora, 0.05, 0.06 * v);
+        break;
+      case 'alerta':
+        // sirene curta, subindo e descendo duas vezes
+        for (let i = 0; i < 2; i++) {
+          this.osc('sawtooth', 440, agora + i * 0.5, 0.25, 0.07 * v, 880);
+          this.osc('sawtooth', 880, agora + i * 0.5 + 0.25, 0.25, 0.07 * v, 440);
+        }
+        break;
+      case 'meteoro':
+        // rocha estourando
+        this.chiado(agora, 0.18, 0.3 * v, 1800 * p, 0.9, 400);
+        this.osc('square', 300 * p, agora, 0.12, 0.06 * v, 80);
+        this.osc('sine', 1200 * p, agora + 0.03, 0.15, 0.06 * v, 2000 * p);
+        break;
+      case 'impacto':
+        this.osc('sine', 110, agora, 0.5, 0.5 * v, 35);
+        this.chiado(agora, 0.45, 0.3 * v, 600, 0.6, 120);
+        this.osc('square', 70, agora, 0.2, 0.06 * v, 40);
         break;
       case 'colapso':
         // vidro trincando + estrondo grave crescente

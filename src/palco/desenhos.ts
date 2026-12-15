@@ -252,3 +252,31 @@ export function desenharOvni(): Container & { luzes: Graphics[]; anel: Graphics;
   c.addChild(c.rotulo);
   return c;
 }
+
+/** Meteoro: rocha irregular com crateras, envolta em fogo (aponta para +x, o lado da frente). */
+export function desenharMeteoro(): Container & { fogo: Sprite; rocha: Graphics; mira: Graphics } {
+  const c = new Container() as Container & { fogo: Sprite; rocha: Graphics; mira: Graphics };
+  // anel vermelho piscando: deixa claro que dá para tocar
+  c.mira = new Graphics().circle(0, 0, 26).stroke({ width: 2.5, color: 0xff5a4f });
+  c.addChild(c.mira);
+  c.fogo = brilho(0xff8a1f, 1.5, 0.75);
+  c.addChild(c.fogo);
+  c.addChild(brilho(0xffe066, 0.8, 0.5));
+  const g = new Graphics();
+  const pts: number[] = [];
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = 11 + Math.random() * 4;
+    pts.push(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.poly(pts).fill(0x6b5a4e).stroke(CONTORNO);
+  g.circle(-3, -3, 3.2).fill(0x4a3d35);
+  g.circle(4, 3, 2.3).fill(0x4a3d35);
+  g.circle(-4, 5, 1.6).fill(0x4a3d35);
+  // lado da frente aquecido
+  g.arc(0, 0, 11, -1.1, 1.1).stroke({ width: 3, color: 0xff8a1f, alpha: 0.9 });
+  c.rocha = g;
+  c.addChild(g);
+  return c;
+}
