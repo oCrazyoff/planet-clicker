@@ -1,0 +1,40 @@
+/**
+ * Notas de atualização ("Novidades"), da mais nova para a mais antiga.
+ * Toda atualização publicada ganha uma entrada aqui, no topo: quem já jogava vê a janela
+ * de novidades uma vez ao abrir o jogo, e a versão aparece nas Opções.
+ */
+export type TipoNovidade = 'novo' | 'melhoria' | 'correcao';
+
+export interface Atualizacao {
+  versao: string;
+  /** AAAA-MM-DD */
+  data: string;
+  resumo: string;
+  itens: { tipo: TipoNovidade; texto: string }[];
+}
+
+export const NOVIDADES: Atualizacao[] = [
+  {
+    versao: '2.1.0',
+    data: '2026-12-15',
+    resumo: 'Chegou a chuva de meteoros! Defenda o seu planeta e não perca energia.',
+    itens: [
+      { tipo: 'novo', texto: 'Evento chuva de meteoros (a partir do planeta 2): toque nos meteoros antes que atinjam o planeta' },
+      { tipo: 'novo', texto: 'Canhões Orbitais giram e atiram sozinhos nos meteoros' },
+      { tipo: 'novo', texto: 'Tela de carregamento ao abrir o jogo' },
+      { tipo: 'novo', texto: 'Janela de novidades a cada atualização e versão do jogo nas Opções' },
+      { tipo: 'melhoria', texto: 'Bolinha de alerta na aba Itens do celular quando dá para comprar algo' },
+      { tipo: 'melhoria', texto: 'Meteoros destruídos aparecem nas Estatísticas' },
+      { tipo: 'correcao', texto: 'Satélites não passam mais por baixo das bases dos foguetes' },
+    ],
+  },
+];
+
+export const VERSAO_ATUAL = NOVIDADES[0].versao;
+
+/** Atualizações que o jogador ainda não viu (só a mais recente se a versão vista for desconhecida). */
+export function novidadesDesde(versaoVista: string): Atualizacao[] {
+  const i = NOVIDADES.findIndex((n) => n.versao === versaoVista);
+  if (i === 0) return [];
+  return i < 0 ? NOVIDADES.slice(0, 1) : NOVIDADES.slice(0, i);
+}

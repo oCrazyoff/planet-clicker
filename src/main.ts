@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import './estilos/tema.css';
 import App from './ui/App.svelte';
 import { jogo, palco } from './app';
+import { progresso } from './carregamento';
 
 // Versão de teste (branch `teste`, publicada em /teste/): avisa no título e com um selo na tela.
 if (import.meta.env.VITE_TESTE) {
@@ -15,6 +16,7 @@ if (import.meta.env.VITE_TESTE) {
   document.body.appendChild(selo);
 }
 
+progresso(20, 'Preparando o jogo…');
 const app = mount(App, { target: document.getElementById('app')! });
 
 // Ferramentas de debug só no modo de desenvolvimento (npm run dev):

@@ -8,7 +8,7 @@ import { PlanetaVisual } from './planeta';
 import { Particulas } from './particulas';
 import { Numeros } from './numeros';
 import { ItensCena } from './itensCena';
-import { desenharOvni } from './desenhos';
+import { desenharMeteoro, desenharOvni } from './desenhos';
 import { FRAG_BURACO } from './shaders';
 import { criarMeshShader, hexParaNum, rand } from './util';
 import { sons, type NomeSom } from '../audio/sons';
@@ -26,6 +26,27 @@ interface Ovni {
   y0: number;
   pequeno: boolean;
   dir: 1 | -1;
+}
+
+interface Meteoro {
+  c: ReturnType<typeof desenharMeteoro>;
+  x: number;
+  y: number;
+  /** Velocidade em px/s de tela. */
+  vel: number;
+  /** Segundos até aparecer. */
+  espera: number;
+  giro: number;
+  /** Já foi mirado por um canhão (o laser está a caminho). */
+  mirado: boolean;
+}
+
+/** Ângulo equivalente a `alvo` mais perto de `atual` (gira pelo caminho curto). */
+function girarPara(atual: number, alvo: number): number {
+  let d = (alvo - atual) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return atual + d;
 }
 
 export class Palco {
@@ -52,6 +73,11 @@ export class Palco {
   });
   private veu = new Graphics();
   private ovnis: Ovni[] = [];
+  private camadaMeteoros = new Container();
+  private meteoros: Meteoro[] = [];
+  private chuva = { total: 0, atingidos: 0, timerCanhao: 0 };
+  /** Parte da tela onde o espaço aparece (sem o HUD em cima e sem a loja ao lado). */
+  private areaVisivel = { x0: 0, x1: 0, y0: 0 };
 
   private t = 0;
   private tremor = 0;
@@ -93,6 +119,7 @@ export class Palco {
       this.buraco.mesh,
       this.mundo,
       this.camadaOvni,
+      this.camadaMeteoros,
       this.particulasTela.container,
       this.numeros.container,
       this.veu,
@@ -173,6 +200,7 @@ export class Palco {
     // a cena (com itens em órbita) ocupa ~2.2 raios para cada lado
     if (mobile) {
       const topo = 178;
+      this.areaVisivel = { x0: 0, x1: W, y0: topo };
       const base = H - (this.gaveta || H * 0.44) - 6;
       this.centro = { x: W / 2, y: (topo + base) / 2 + 6 };
       // no celular as órbitas podem passar um pouco da borda: o planeta é o que importa
@@ -180,6 +208,7 @@ export class Palco {
     } else {
       const area = W - LARGURA_LOJA;
       const topo = 215;
+      this.areaVisivel = { x0: 0, x1: area, y0: topo - 40 };
       const base = H - 20;
       this.centro = { x: area / 2, y: (topo + base) / 2 };
       R = Math.max(60, Math.min((base - topo) / 4.3, area / 4.8));
@@ -255,6 +284,7 @@ export class Palco {
       this.transicaoPlaneta(indice);
     });
     ev.on('ovni', ({ frota }) => this.soltarOvni(frota));
+    ev.on('chuva', ({ qtd }) => this.comecarChuva(qtd));
   }
 
   // ---------- Efeitos ----------
@@ -424,11 +454,211 @@ export class Palco {
     }
   }
 
+  // ---------- Chuva de meteoros ----------
+
+  private comecarChuva(qtd: number): void {
+    // fora do planeta, no meio de uma animação ou com a aba escondida, a chuva não acontece
+    if (this.modoHorizonte || this.animando || document.hidden) {
+      this.jogo.chuvaTerminou(0, 0, true);
+      return;
+    }
+    sons.tocar('alerta');
+    this.tremer(4);
+    this.chuva = { total: qtd, atingidos: 0, timerCanhao: 1.5 };
+    this.canhoesOcupados.clear();
+    const W = this.app.screen.width;
+    const mobile = W < BREAK_MOBILE;
+    const R = this.escala * 100;
+    const duracaoChuva = 10;
+    for (let i = 0; i < qtd; i++) {
+      const c = desenharMeteoro();
+      const tam = rand(0.85, 1.25) * (mobile ? 1 : 1.15);
+      c.scale.set(tam);
+      // área de toque generosa (~36 px de raio na tela), boa para o dedo
+      c.hitArea = new Circle(0, 0, 36 / tam);
+      c.eventMode = 'static';
+      c.cursor = 'pointer';
+      c.visible = false;
+      // vêm de cima e dos lados (embaixo, no celular, fica a loja) e nascem logo na borda da área
+      // visível, sem passar escondidos atrás do HUD
+      const ang = rand(-165, -15) * (Math.PI / 180);
+      const dist = this.distanciaAteBorda(ang) + 30;
+      const m: Meteoro = {
+        c,
+        x: this.centro.x + Math.cos(ang) * dist,
+        y: this.centro.y + Math.sin(ang) * dist,
+        vel: Math.max(60, (dist - R) / rand(2.8, 3.6)),
+        espera: 1.6 + (i / qtd) * duracaoChuva + rand(-0.3, 0.3),
+        giro: rand(-4, 4),
+        mirado: false,
+      };
+      c.on('pointerdown', () => {
+        sons.destravar();
+        this.destruirMeteoro(m);
+      });
+      this.camadaMeteoros.addChild(c);
+      this.meteoros.push(m);
+    }
+  }
+
+  /** Altura da gaveta da loja no celular (0 no computador). */
+  alturaGaveta(): number {
+    return this.gaveta;
+  }
+
+  /** Meteoros que ainda vão cair ou estão caindo (para o aviso na tela). */
+  meteorosRestantes(): number {
+    return this.meteoros.length;
+  }
+
+  /** Distância do centro do planeta até a borda da área visível, na direção `ang`. */
+  private distanciaAteBorda(ang: number): number {
+    const { x0, x1, y0 } = this.areaVisivel;
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    let t = Infinity;
+    if (dx > 0.001) t = Math.min(t, (x1 - this.centro.x) / dx);
+    if (dx < -0.001) t = Math.min(t, (x0 - this.centro.x) / dx);
+    if (dy < -0.001) t = Math.min(t, (y0 - this.centro.y) / dy);
+    return Math.max(this.escala * 100 + 80, t);
+  }
+
+  private destruirMeteoro(m: Meteoro): void {
+    if (!this.meteoros.includes(m)) return;
+    const valor = this.jogo.meteoroDestruido();
+    sons.tocar('meteoro', { pitch: rand(0.85, 1.15) });
+    this.particulasTela.emitir(m.x, m.y, {
+      qtd: this.reduzido() ? 10 : 26, cor: [0x8a7a6a, 0xff8a1f, 0xffe066, 0xffffff], velocidade: [60, 260],
+      vida: [0.3, 0.8], tamanho: [2, 5], brilho: true,
+    });
+    this.numeros.mostrar(m.x, m.y - 14, `+${fmt(valor)}`, { cor: 0xffe066, escala: 1.1 });
+    this.removerMeteoro(m);
+  }
+
+  private meteoroBateu(m: Meteoro): void {
+    const perda = this.jogo.meteoroAtingiu();
+    this.chuva.atingidos++;
+    sons.tocar('impacto');
+    this.tremer(9);
+    this.apertar(0.09);
+    const local = this.mundo.toLocal(new Point(m.x, m.y));
+    const ang = Math.atan2(local.y, local.x);
+    this.particulas.emitir(local.x, local.y, {
+      qtd: this.reduzido() ? 14 : 34, cor: [0xff5a4f, 0xff8a1f, 0xffe066, 0x6b5a4e], velocidade: [60, 240],
+      vida: [0.4, 1], tamanho: [2, 5], angulo: ang, abertura: 1.5, brilho: true,
+    });
+    if (perda > 0) this.numeros.mostrar(m.x, m.y - 10, `-${fmt(perda)}`, { cor: 0xff5a4f, escala: 1.3, vida: 1.4 });
+    this.removerMeteoro(m);
+  }
+
+  private removerMeteoro(m: Meteoro): void {
+    m.c.destroy({ children: true });
+    this.meteoros = this.meteoros.filter((x) => x !== m);
+    if (this.meteoros.length === 0) this.jogo.chuvaTerminou(this.chuva.total, this.chuva.atingidos);
+  }
+
+  private limparMeteoros(): void {
+    for (const m of this.meteoros) m.c.destroy({ children: true });
+    if (this.meteoros.length) this.jogo.chuvaTerminou(this.chuva.total, this.chuva.atingidos, true);
+    this.meteoros = [];
+  }
+
+  /** Canhões girando para mirar (não aceitam outro alvo até voltar). */
+  private canhoesOcupados = new Set<Container>();
+
+  /** Os canhões ajudam na defesa: giram até o meteoro, atiram e voltam a mirar o planeta. */
+  private canhoesAtiram(dt: number): void {
+    const canhoes = this.itens.pontasCanhoes();
+    if (!canhoes.length) return;
+    this.chuva.timerCanhao -= dt;
+    if (this.chuva.timerCanhao > 0) return;
+    const { x0, x1, y0 } = this.areaVisivel;
+    const alvo = this.meteoros
+      .filter((m) => m.espera <= 0 && !m.mirado && m.x > x0 && m.x < x1 && m.y > y0)
+      .sort((a, b) => Math.hypot(a.x - this.centro.x, a.y - this.centro.y) - Math.hypot(b.x - this.centro.x, b.y - this.centro.y))[0];
+    if (!alvo) return;
+    // o canhão livre mais perto do meteoro
+    const pos = this.mundo.toLocal(new Point(alvo.x, alvo.y));
+    const livres = canhoes.filter((k) => !this.canhoesOcupados.has(k.c));
+    if (!livres.length) return;
+    const can = livres.sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))[0];
+    this.chuva.timerCanhao = 3 / canhoes.length;
+    alvo.mirado = true;
+    this.canhoesOcupados.add(can.c);
+    const c = can.c;
+    const angAlvo = () => {
+      const p = this.mundo.toLocal(new Point(alvo.x, alvo.y));
+      return Math.atan2(p.y - c.y, p.x - c.x);
+    };
+    gsap.killTweensOf(c, 'rotation');
+    gsap.timeline({ onComplete: () => this.canhoesOcupados.delete(c) })
+      .to(c, { rotation: girarPara(c.rotation, angAlvo()), duration: 0.2, ease: 'power2.out' })
+      .call(() => {
+        if (c.destroyed) return;
+        if (!this.meteoros.includes(alvo)) return; // o jogador pegou antes
+        // acerta a mira no meteoro (ele andou durante o giro) e atira da ponta do cano
+        const ang = angAlvo();
+        c.rotation = ang;
+        const ponta = this.mundo.toGlobal(new Point(c.x + Math.cos(ang) * 32 * c.scale.x, c.y + Math.sin(ang) * 32 * c.scale.x));
+        sons.tocar('laser', { volume: 0.6 });
+        const laser = new Graphics();
+        laser.blendMode = 'add';
+        laser.moveTo(ponta.x, ponta.y).lineTo(alvo.x, alvo.y).stroke({ width: 8, color: 0xffe066, alpha: 0.45 });
+        laser.moveTo(ponta.x, ponta.y).lineTo(alvo.x, alvo.y).stroke({ width: 2.5, color: 0xffffff });
+        this.camadaMeteoros.addChild(laser);
+        gsap.to(laser, { alpha: 0, duration: 0.3, onComplete: () => laser.destroy() });
+        this.destruirMeteoro(alvo);
+      })
+      .to(c, { rotation: () => girarPara(c.rotation, Math.atan2(-c.y, -c.x)), duration: 0.5, ease: 'power2.inOut' }, '+=0.35');
+  }
+
+  private atualizarMeteoros(dt: number): void {
+    if (!this.meteoros.length) return;
+    const R = this.escala * 100;
+    for (const m of [...this.meteoros]) {
+      if (m.espera > 0) {
+        m.espera -= dt;
+        if (m.espera > 0) continue;
+        m.c.visible = true;
+        m.c.alpha = 0;
+      }
+      if (m.c.alpha < 1) m.c.alpha = Math.min(1, m.c.alpha + dt * 4);
+      // segue o centro do planeta (que muda se a gaveta da loja abrir ou fechar)
+      const dx = this.centro.x - m.x;
+      const dy = this.centro.y - m.y;
+      const d = Math.hypot(dx, dy);
+      if (d <= R * 1.02) {
+        this.meteoroBateu(m);
+        continue;
+      }
+      const passo = Math.min(d, m.vel * dt);
+      m.x += (dx / d) * passo;
+      m.y += (dy / d) * passo;
+      m.c.position.set(m.x, m.y);
+      m.c.rotation = Math.atan2(dy, dx);
+      m.c.rocha.rotation += m.giro * dt;
+      m.c.fogo.scale.set(1.4 + Math.random() * 0.3);
+      const pulso = (this.t * 2.5) % 1;
+      m.c.mira.scale.set(0.9 + pulso * 0.5);
+      m.c.mira.alpha = 1 - pulso;
+      // rastro de fogo
+      if (Math.random() < dt * (this.reduzido() ? 15 : 40)) {
+        const tras = Math.atan2(-dy, -dx);
+        this.particulasTela.emitir(m.x - (dx / d) * 10, m.y - (dy / d) * 10, {
+          qtd: 1, cor: [0xff8a1f, 0xffe066, 0xff5a4f], velocidade: [10, 50], vida: [0.3, 0.6],
+          tamanho: [2, 4.5], angulo: tras, abertura: 0.5, brilho: true,
+        });
+      }
+    }
+    this.canhoesAtiram(dt);
+  }
+
   // ---------- Colapso ----------
 
   /** Animação de entrada no buraco negro. Resolve quando a tela está preta. */
   animarColapso(rapido: boolean): Promise<void> {
     this.animando = true;
+    this.limparMeteoros();
     sons.abafar(true);
     sons.tocar('colapso');
     const furoMundo = new Point(this.rachadura.x, this.rachadura.y);
@@ -514,6 +744,7 @@ export class Palco {
     this.animando = false;
     this.mundo.visible = false;
     this.limparOvnis();
+    this.limparMeteoros();
     this.itens.limpar();
     this.resetarSuporte();
     this.fundo.brilho = 0.45;
@@ -574,6 +805,7 @@ export class Palco {
   animarExplosao(): Promise<void> {
     this.animando = true;
     this.limparOvnis();
+    this.limparMeteoros();
     sons.tocar('colapso');
     const trincas = new Graphics();
     this.suporte.addChild(trincas);
@@ -722,6 +954,7 @@ export class Palco {
     this.particulasTela.update(dt);
     this.numeros.update(dt);
     this.atualizarOvnis(dt);
+    this.atualizarMeteoros(dt);
     this.atualizarSegurar(dt);
     this.buraco.u.uTime = (this.buraco.u.uTime as number) + dt * this.velocidadeBuraco;
 
@@ -752,6 +985,7 @@ export class Palco {
   /** Recarrega tudo do estado (depois de importar um save, por exemplo). */
   recarregar(): void {
     this.limparOvnis();
+    this.limparMeteoros();
     if (this.jogo.estado.noHorizonte) {
       this.entrarHorizonte(false);
     } else {

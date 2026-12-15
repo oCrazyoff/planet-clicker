@@ -162,6 +162,12 @@ Custo: T1 = 10× o custo base, T2 = 50×, T3 = 500×, T4 = 5 000×.
 | Fundação Estelar | cada Estação dá +0.5% às Esferas de Dyson |
 | Mão de Gaia | cada item passivo dá +0.1% ao clique |
 
+### 4.4b Chuva de meteoros (evento ruim), a partir do planeta 2
+A cada 3 a 5,5 min (nunca junto com o OVNI) toca um alarme e caem `8 + planeta` meteoros em ~10 s, vindos de cima e dos lados.
+Tocar num meteoro o destrói e dá o valor de um clique. Cada meteoro que bate no planeta leva **3% da energia guardada,
+no máximo 30 s de produção**. Os Canhões Orbitais ajudam: atiram sozinhos num meteoro a cada `3 s ÷ canhões`.
+Defender todos dá **Defesa perfeita**: bônus de 30 s de produção. Não acontece com a aba escondida nem no Horizonte.
+
 ### 4.5 OVNI (3), liberados no planeta 3
 Um OVNI cruza a tela de vez em quando e, se for clicado a tempo, dá uma recompensa aleatória: energia instantânea, produção ×7 por 30s ou clique ×50 por 10s.
 

@@ -22,6 +22,12 @@ export interface MapaEventos {
   conquista: { id: string };
   ovni: { frota: boolean };
   ovniCapturado: { recompensa: RecompensaOvni; pequeno: boolean };
+  /** Começa uma chuva de meteoros com `qtd` meteoros. */
+  chuva: { qtd: number };
+  /** Um meteoro não defendido bateu no planeta. */
+  meteoroAtingiu: { perda: number };
+  /** Fim da chuva; `bonus` > 0 se o jogador defendeu todos. */
+  chuvaFim: { total: number; atingidos: number; bonus: number; cancelada: boolean };
   colapso: { ganho: number };
   renascer: Record<string, never>;
   compraNo: { id: string };

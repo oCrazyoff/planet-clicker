@@ -1,6 +1,6 @@
 import type { QtdCompra } from '../core/jogo';
 
-export type Modal = null | 'conquistas' | 'estatisticas' | 'opcoes' | 'colapso' | 'offline' | 'final' | 'mapa' | 'debug' | 'agentes';
+export type Modal = null | 'conquistas' | 'estatisticas' | 'opcoes' | 'colapso' | 'offline' | 'final' | 'mapa' | 'debug' | 'agentes' | 'novidades';
 
 export interface Toast {
   id: number;
@@ -33,6 +33,8 @@ export const ui = $state({
   zerou: false,
   /** Gaveta da loja no celular: aberta ou recolhida. */
   gavetaAberta: true,
+  /** Chuva de meteoros acontecendo (borda vermelha de alerta). */
+  chuva: false,
 });
 
 let proximoId = 1;

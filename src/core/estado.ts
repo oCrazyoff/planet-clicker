@@ -25,6 +25,8 @@ export interface Estatisticas {
   criticosRun: number;
   criticosVida: number;
   ovnis: number;
+  /** Meteoros destruídos na vida toda. */
+  meteoros: number;
   tempoJogado: number;
   tempoRun: number;
   melhorColapso: number | null;
@@ -69,6 +71,8 @@ export interface Estado {
   stats: Estatisticas;
   buffs: Buff[];
   proximoOvni: number;
+  /** Segundos até a próxima chuva de meteoros (a partir do planeta 2). */
+  proximaChuva: number;
   finalVisto: boolean;
   opcoes: Opcoes;
   agentes: Record<ItemId, ConfigAgente>;
@@ -77,6 +81,8 @@ export interface Estado {
   zeradoEm: number | null;
   /** Usou o menu de debug nesta partida (o tempo não vale como recorde). */
   usouDebug: boolean;
+  /** Última versão cujas novidades o jogador já viu ('' = nunca viu). */
+  versaoVista: string;
   /** Sobrevive ao "começar do zero". */
   recordes: { zerados: number; melhorTempo: number | null };
   salvoEm: number;
@@ -110,6 +116,7 @@ export function criarEstadoInicial(): Estado {
       criticosRun: 0,
       criticosVida: 0,
       ovnis: 0,
+      meteoros: 0,
       tempoJogado: 0,
       tempoRun: 0,
       melhorColapso: null,
@@ -117,6 +124,7 @@ export function criarEstadoInicial(): Estado {
     },
     buffs: [],
     proximoOvni: 90,
+    proximaChuva: 150,
     finalVisto: false,
     opcoes: {
       volume: 0.6,
@@ -130,6 +138,7 @@ export function criarEstadoInicial(): Estado {
     zeradoEm: null,
     usouDebug: false,
     recordes: { zerados: 0, melhorTempo: null },
+    versaoVista: '',
     salvoEm: Date.now(),
   };
 }

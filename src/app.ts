@@ -37,6 +37,7 @@ export function recomecarDoZero(): void {
   const novo = criarEstadoInicial();
   novo.opcoes = { ...jogo.estado.opcoes };
   novo.recordes = { ...jogo.estado.recordes };
+  novo.versaoVista = jogo.estado.versaoVista;
   novo.horizonteVisto = false;
   salvar(novo);
   travado = true;

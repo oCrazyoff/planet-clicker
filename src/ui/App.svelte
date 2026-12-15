@@ -19,11 +19,33 @@
   import Debug from './Debug.svelte';
   import Agentes from './Agentes.svelte';
   import Zerou from './Zerou.svelte';
+  import Novidades from './Novidades.svelte';
+  import { NOVIDADES, VERSAO_ATUAL, novidadesDesde } from '../data/novidades';
   import { nivel } from '../core/estado';
   import Icone from './Icone.svelte';
+  import { ITENS } from '../data/itens';
+  import { concluir, noMaximo, precarregarImagens, progresso } from '../carregamento';
 
   let host: HTMLDivElement;
   let pronto = $state(false);
+  let perdaChuva = 0;
+  let novidadesPendentes = $state(false);
+  let listaNovidades = $state(NOVIDADES.slice(0, 1));
+
+  // abre as novidades assim que não houver outra janela na frente (ex.: "bem-vindo de volta")
+  $effect(() => {
+    if (novidadesPendentes && ui.modal === null && !ui.animando && !ui.zerou) {
+      novidadesPendentes = false;
+      ui.modal = 'novidades';
+      jogo.estado.versaoVista = VERSAO_ATUAL;
+      salvarAgora();
+    }
+  });
+
+  function fecharNovidades() {
+    ui.modal = null;
+    listaNovidades = NOVIDADES.slice(0, 1);
+  }
 
   const v = $derived.by(() => {
     ui.t;
@@ -38,6 +60,8 @@
       centro: pronto ? palco.centroTela() : null,
       debug: e.opcoes.debug,
       agentes: nivel(e, 'agentes') > 0 || nivel(e, 'gerente') > 0,
+      meteoros: pronto && ui.chuva ? palco.meteorosRestantes() : 0,
+      gaveta: pronto ? palco.alturaGaveta() : 0,
     };
   });
 
@@ -55,12 +79,29 @@
       aplicarOpcoes();
       aplicarCorPlaneta(jogo.estado.planeta);
       const offline = jogo.aplicarOffline();
-      await palco.iniciar(host, jogo);
+      progresso(35, 'Carregando fontes e ilustrações…');
+      const imagens = ITENS.map((i) => `arte/${i.id}.webp`);
+      await Promise.all([
+        noMaximo(document.fonts?.ready ?? Promise.resolve(), 4000),
+        noMaximo(precarregarImagens(imagens, (n) => progresso(35 + (n / imagens.length) * 35)), 6000),
+      ]);
+      progresso(75, 'Montando o planeta…');
+      try {
+        await palco.iniciar(host, jogo);
+      } finally {
+        concluir();
+      }
       pronto = true;
       iniciarLoop(() => ui.t++);
       if (offline.ganho > 0 && offline.segundos > 60) {
         ui.offline = offline;
         ui.modal = 'offline';
+      }
+      // Novidades: quem já jogava vê uma vez o que mudou; jogador novo só marca a versão como vista
+      if (jogadorNovo) jogo.estado.versaoVista = VERSAO_ATUAL;
+      else if (novidadesDesde(jogo.estado.versaoVista).length) {
+        listaNovidades = novidadesDesde(jogo.estado.versaoVista);
+        novidadesPendentes = true;
       }
     })();
 
@@ -86,6 +127,29 @@
               ? `Produção ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s!`
               : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
         toast({ icone: 'ufo', titulo: 'OVNI capturado!', texto, cor: 'var(--verde)' });
+      }),
+      ev.on('chuva', () => {
+        // o palco pode cancelar a chuva (aba escondida, animação): só avisa se ela começou mesmo
+        queueMicrotask(() => {
+          if (!jogo.chuvaAtiva) return;
+          perdaChuva = 0;
+          ui.chuva = true;
+        });
+      }),
+      ev.on('meteoroAtingiu', ({ perda }) => (perdaChuva += perda)),
+      ev.on('chuvaFim', ({ total, atingidos, bonus, cancelada }) => {
+        ui.chuva = false;
+        if (cancelada || total === 0) return;
+        if (bonus > 0) {
+          toast({ icone: 'shield', titulo: 'Defesa perfeita!', texto: `Nenhum meteoro passou. Bônus de ${fmt(bonus)} de energia.`, cor: 'var(--verde)' });
+        } else {
+          toast({
+            icone: 'meteor-impact',
+            titulo: 'A chuva passou',
+            texto: `${atingidos} de ${total} meteoros atingiram o planeta (−${fmt(perdaChuva)} de energia).`,
+            cor: '#ff5a4f',
+          });
+        }
       }),
       ev.on('planetaDescoberto', ({ indice }) => {
         const def = planetaDef(indice);
@@ -192,6 +256,15 @@
   {/if}
 {/if}
 
+{#if ui.chuva && !ui.animando}
+  <div class="alerta-chuva"></div>
+  <div class="aviso-chuva" style:--x="{v.centro?.x ?? 0}px" style:--gaveta="{v.gaveta}px" role="alert">
+    <span class="ic"><Icone n="meteor-impact" /></span>
+    <span><b>Chuva de meteoros!</b> Toque neles</span>
+    <span class="resta num">{v.meteoros}</span>
+  </div>
+{/if}
+
 {#if ui.banner}
   {#key ui.banner}
     <div class="banner" style:--cor={ui.banner.cor}>
@@ -224,6 +297,8 @@
   <Modal titulo="Mapa da galáxia" icone="p-mapa" largura="560px" aoFechar={() => (ui.modal = null)}><Mapa /></Modal>
 {:else if ui.modal === 'agentes'}
   <Modal titulo="Agentes Cósmicos" icone="robot-grab" largura="620px" aoFechar={() => (ui.modal = null)}><Agentes /></Modal>
+{:else if ui.modal === 'novidades'}
+  <Modal titulo="Novidades" icone="scroll-unfurled" largura="480px" aoFechar={fecharNovidades}><Novidades lista={listaNovidades} aoFechar={fecharNovidades} /></Modal>
 {:else if ui.modal === 'debug'}
   <Modal titulo="Modo debug" icone="bug-net" largura="640px" aoFechar={() => (ui.modal = null)}><Debug /></Modal>
 {:else if ui.modal === 'colapso'}
@@ -278,9 +353,6 @@
   <Zerou aoContinuar={continuarDepoisDoFinal} />
 {/if}
 
-{#if !pronto}
-  <div class="carregando titulo">Planet Clicker</div>
-{/if}
 
 <style>
   .palco {
@@ -321,6 +393,67 @@
   @keyframes flutuar {
     50% {
       translate: 0 -6px;
+    }
+  }
+  .alerta-chuva {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    box-shadow: inset 0 0 90px rgba(255, 70, 60, 0.55);
+    animation: alerta 1.1s ease-in-out infinite;
+  }
+  @keyframes alerta {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  /* aviso compacto da chuva: fica logo abaixo do HUD, sem cobrir o planeta */
+  .aviso-chuva {
+    position: fixed;
+    top: 232px;
+    left: var(--x);
+    translate: -50% 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+    border-radius: 999px;
+    background: rgba(40, 10, 14, 0.88);
+    border: 1px solid #ff5a4f;
+    color: #ffd9d6;
+    font-size: 13px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 0 18px rgba(255, 90, 79, 0.45);
+    animation: aviso-entra 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), pulsar-aviso 1.1s ease-in-out 0.35s infinite;
+  }
+  .aviso-chuva b {
+    color: #ff7a70;
+  }
+  .aviso-chuva .ic {
+    font-size: 16px;
+    color: #ff8a1f;
+  }
+  .aviso-chuva .resta {
+    min-width: 24px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #ff5a4f;
+    color: #1a0607;
+    font-weight: 800;
+    text-align: center;
+  }
+  @keyframes aviso-entra {
+    from {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.9);
+    }
+  }
+  @keyframes pulsar-aviso {
+    50% {
+      box-shadow: 0 0 4px rgba(255, 90, 79, 0.2);
     }
   }
   .banner {
@@ -464,14 +597,6 @@
     gap: 10px;
     justify-content: flex-end;
   }
-  .carregando {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    font-size: 28px;
-    color: var(--texto-suave);
-  }
   @media (max-width: 820px) {
     .menu {
       top: 186px;
@@ -488,6 +613,14 @@
     .banner {
       right: 0;
       top: 18%;
+    }
+    /* no celular fica logo acima da loja, longe de onde os meteoros entram */
+    .aviso-chuva {
+      top: auto;
+      bottom: calc(var(--gaveta) + 10px);
+      left: 50%;
+      font-size: 12px;
+      padding: 5px 6px 5px 10px;
     }
     .toasts {
       left: 8px;
