@@ -15,6 +15,14 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.5',
+    data: '2026-12-16',
+    resumo: 'O aviso de planeta novo ficou fácil de ler.',
+    itens: [
+      { tipo: 'correcao', texto: 'O nome do planeta novo e a frase de chegada aparecem num cartão escuro, sem se misturar com o planeta e os itens em volta' },
+    ],
+  },
+  {
     versao: '2.4.4',
     data: '2026-12-16',
     resumo: 'Os botões do Horizonte não ficam mais escuros depois de tocar no celular.',

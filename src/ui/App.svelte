@@ -316,9 +316,11 @@
 {#if ui.banner}
   {#key ui.banner}
     <div class="banner" style:--cor={ui.banner.cor}>
-      <span class="sub">{ui.banner.sub}</span>
-      <span class="titulo nome">{ui.banner.titulo}</span>
-      <span class="texto">{ui.banner.texto}</span>
+      <div class="cartao">
+        <span class="sub">{ui.banner.sub}</span>
+        <span class="titulo nome">{ui.banner.titulo}</span>
+        <span class="texto">{ui.banner.texto}</span>
+      </div>
     </div>
   {/key}
 {/if}
@@ -598,24 +600,46 @@
     align-items: center;
     pointer-events: none;
     z-index: 30;
+    padding: 0 14px;
     animation: banner 4.2s ease both;
-    text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8);
+  }
+  /* cartão escuro atrás do texto: fica legível mesmo por cima do planeta e dos itens */
+  .banner .cartao {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: min(560px, 100%);
+    padding: 14px 26px 16px;
+    border-radius: 18px;
+    background: rgba(8, 11, 24, 0.82);
+    border: 1px solid color-mix(in srgb, var(--cor) 45%, transparent);
+    box-shadow:
+      0 10px 40px rgba(0, 0, 0, 0.6),
+      0 0 30px color-mix(in srgb, var(--cor) 22%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    text-align: center;
   }
   .banner .sub {
-    font-size: 13px;
+    font-size: 12px;
     letter-spacing: 0.4em;
     text-transform: uppercase;
     color: var(--texto-suave);
+    /* compensa o espaço que o letter-spacing deixa no fim */
+    margin-right: -0.4em;
   }
   .banner .nome {
-    font-size: clamp(34px, 6vw, 72px);
+    font-size: clamp(32px, 6vw, 64px);
     font-weight: 900;
+    line-height: 1.1;
     color: var(--cor);
-    text-shadow: 0 0 40px var(--cor);
+    text-shadow: 0 0 18px color-mix(in srgb, var(--cor) 55%, transparent);
   }
   .banner .texto {
     font-size: 15px;
-    margin-top: 4px;
+    margin-top: 6px;
+    color: var(--texto);
+    line-height: 1.35;
   }
   @keyframes banner {
     0% {
@@ -744,7 +768,14 @@
     }
     .banner {
       right: 0;
-      top: 18%;
+      /* abaixo do painel do planeta e dos avisos de conquista */
+      top: 23%;
+    }
+    .banner .cartao {
+      padding: 10px 18px 12px;
+    }
+    .banner .texto {
+      font-size: 14px;
     }
     /* no celular fica logo acima da loja, longe de onde os meteoros entram */
     .aviso-chuva {
