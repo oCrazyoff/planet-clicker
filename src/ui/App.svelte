@@ -20,6 +20,7 @@
   import Agentes from './Agentes.svelte';
   import Zerou from './Zerou.svelte';
   import Novidades from './Novidades.svelte';
+  import Historico from './Historico.svelte';
   import { NOVIDADES, VERSAO_ATUAL, novidadesDesde } from '../data/novidades';
   import { nivel } from '../core/estado';
   import Icone from './Icone.svelte';
@@ -349,6 +350,8 @@
   <Modal titulo="Agentes Cósmicos" icone="robot-grab" largura="620px" aoFechar={() => (ui.modal = null)}><Agentes /></Modal>
 {:else if ui.modal === 'novidades'}
   <Modal titulo="Novidades" icone="scroll-unfurled" largura="480px" aoFechar={fecharNovidades}><Novidades lista={listaNovidades} aoFechar={fecharNovidades} /></Modal>
+{:else if ui.modal === 'historico'}
+  <Modal titulo="Histórico de atualizações" icone="scroll-unfurled" largura="480px" aoFechar={() => (ui.modal = 'opcoes')}><Historico aoVoltar={() => (ui.modal = 'opcoes')} /></Modal>
 {:else if ui.modal === 'debug'}
   <Modal titulo="Modo debug" icone="bug-net" largura="640px" aoFechar={() => (ui.modal = null)}><Debug /></Modal>
 {:else if ui.modal === 'colapso'}

@@ -15,6 +15,16 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.6.0',
+    data: '2026-12-16',
+    resumo: 'Agora dá para ver todas as atualizações do jogo nas Opções.',
+    itens: [
+      { tipo: 'novo', texto: 'Histórico de atualizações nas Opções: lista todas as versões, da mais nova para a mais antiga, com a data e o que cada uma trouxe' },
+      { tipo: 'melhoria', texto: 'Toque numa versão do histórico para abrir ou fechar a lista de novidades dela' },
+      { tipo: 'correcao', texto: 'Abrir as Opções não trava mais por um instante' },
+    ],
+  },
+  {
     versao: '2.5.2',
     data: '2026-12-16',
     resumo: 'O Gerente de Upgrades ficou mais rápido: no nível máximo compra vários upgrades de uma vez.',
