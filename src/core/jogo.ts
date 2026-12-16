@@ -709,8 +709,15 @@ export class Jogo {
       // a espera nunca passa do intervalo do nível atual (subir de nível encurta na hora)
       e.gerente.espera = Math.max(0, Math.min(e.gerente.espera, ESPERA_GERENTE[lvGerente]) - passou);
       if (e.gerente.espera <= 0) {
-        const u = upgradesDisponiveis(e)[0];
-        if (u && this.custoUpgrade(u) <= livre() * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
+        // no nível máximo compra de uma vez todos que cabem no orçamento; antes disso, 1 por intervalo
+        let orcamento = livre() * e.gerente.gasto;
+        const maximo = ESPERA_GERENTE[lvGerente] === 0 ? 50 : 1;
+        for (let k = 0; k < maximo; k++) {
+          const u = upgradesDisponiveis(e)[0];
+          if (!u) break;
+          const custo = this.custoUpgrade(u);
+          if (custo > orcamento || !this.comprarUpgrade(u.id, true)) break;
+          orcamento -= custo;
           e.gerente.espera = ESPERA_GERENTE[lvGerente];
         }
       }
