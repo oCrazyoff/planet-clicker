@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.2',
+    data: '2026-12-16',
+    resumo: 'As nebulosas grandes ficaram nítidas, sem aquele borrado.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Nebulosas com muito mais detalhe: os filamentos de gás continuam finos e bonitos mesmo quando ela ocupa a tela toda' },
+      { tipo: 'melhoria', texto: 'A qualidade se ajusta ao tamanho da tela e as nebulosas são preparadas aos poucos, sem travar o jogo no celular' },
+    ],
+  },
+  {
     versao: '2.4.1',
     data: '2026-12-16',
     resumo: 'A gaveta da loja no celular ficou mais simples de abrir e fechar.',
