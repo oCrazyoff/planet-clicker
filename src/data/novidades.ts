@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.5.2',
+    data: '2026-12-16',
+    resumo: 'O Gerente de Upgrades ficou mais rápido: no nível máximo compra vários upgrades de uma vez.',
+    itens: [
+      { tipo: 'correcao', texto: 'Ao melhorar o Gerente de Upgrades no Horizonte, ele continuava esperando o tempo do nível antigo (por exemplo, 1 hora). Agora a espera encurta na hora, e no nível máximo ele compra assim que der' },
+      { tipo: 'melhoria', texto: 'No nível máximo, o Gerente compra de uma vez todos os upgrades que cabem no quanto ele pode gastar, em vez de um por segundo' },
+    ],
+  },
+  {
     versao: '2.5.1',
     data: '2026-12-16',
     resumo: 'A gaveta da loja no celular voltou a deslizar ao abrir e fechar.',
