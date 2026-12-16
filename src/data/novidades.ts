@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.6.0',
+    data: '2026-12-16',
+    resumo: 'Quem tem o Raio Trator ganhou um ajudante: um ET que derruba os OVNIs a tiros.',
+    itens: [
+      { tipo: 'novo', texto: 'Depois de comprar o Raio Trator no Horizonte, um ET sobe no planeta quando chegam OVNIs e atira neles com uma pistolinha de raio' },
+      { tipo: 'novo', texto: 'Na onda de OVNIs o ET pega duas pistolas e atira bem mais rápido, alternando as mãos' },
+    ],
+  },
+  {
     versao: '2.5.2',
     data: '2026-12-16',
     resumo: 'O Gerente de Upgrades ficou mais rápido: no nível máximo compra vários upgrades de uma vez.',

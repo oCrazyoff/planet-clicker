@@ -233,7 +233,7 @@ export const NOS_PRESTIGIO: NoPrestigioDef[] = [
   {
     id: 'raioTrator',
     nome: 'Raio Trator',
-    descricao: 'OVNIs são capturados sozinhos assim que aparecem.',
+    descricao: 'Um ET sobe no planeta e derruba os OVNIs a tiros (na onda, com duas pistolas).',
     ramo: 'facilitadores',
     niveisMax: 1,
     custo: () => 4000,
