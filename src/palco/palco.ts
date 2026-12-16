@@ -159,6 +159,9 @@ export class Palco {
         return { ...this.areaVisivel, x0: this.areaVisivel.x0 + 64, y1: this.baseVisivel - (mobile ? 0 : 90) };
       },
       planeta: () => ({ ...this.centro, r: this.escala * 100 }),
+      ocupado: () =>
+        this.itens.ocupado().map((z) => ({ x: this.centro.x + z.x * this.escala, y: this.centro.y + z.y * this.escala, r: z.r * this.escala })),
+      mobile: () => this.app.screen.width < BREAK_MOBILE,
       cor: () => hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque),
       reduzido: () => this.reduzido(),
       ligou: (x, y, n, total) => {
@@ -194,8 +197,9 @@ export class Palco {
       this.fundo.container,
       this.aurora.mesh,
       this.buraco.mesh,
-      this.constelacao.container,
       this.mundo,
+      // por cima do planeta e dos itens, para nunca ficar escondida
+      this.constelacao.container,
       this.camadaOvni,
       this.camadaMeteoros,
       this.camadaFragmentos,

@@ -1,6 +1,7 @@
 /**
- * Evento da constelação: um desenho de estrelas aparece no fundo, num canto livre da tela,
- * e o jogador liga as estrelas (tocando ou arrastando o dedo de uma para a outra).
+ * Evento da constelação: um desenho de estrelas aparece num canto livre da tela (longe do planeta
+ * e dos itens) e o jogador liga as estrelas (tocando ou arrastando o dedo de uma para a outra).
+ * Quando não há canto livre (celular), ela aparece grande no meio, sobre um painel escuro.
  */
 import { Container, Graphics, Sprite, Text, type FederatedPointerEvent } from 'pixi.js';
 import { rand, texturaBrilho, texturaPonto } from './util';
@@ -76,6 +77,19 @@ export const MOLDES: Molde[] = [
 export const DURACAO_CONSTELACAO = 30;
 /** Distância (px de tela) para o dedo "pegar" uma estrela. */
 const RAIO_TOQUE = 30;
+/** No celular o dedo cobre mais: área de toque maior. */
+const RAIO_TOQUE_MOBILE = 40;
+
+interface Lugar {
+  cx: number;
+  cy: number;
+  l: number;
+  a: number;
+  ang: number;
+  espelho: boolean;
+  /** Desenha o painel escuro atrás (quando fica por cima do planeta e dos itens). */
+  painel: boolean;
+}
 
 interface EstrelaC {
   x: number;
@@ -99,6 +113,9 @@ export interface ContextoConstelacao {
   /** Retângulo livre da tela (sem HUD e sem loja). */
   area(): { x0: number; x1: number; y0: number; y1: number };
   planeta(): { x: number; y: number; r: number };
+  /** Círculos ocupados pelo planeta, pelos itens em órbita e pela estrela da Dyson (px de tela). */
+  ocupado(): { x: number; y: number; r: number }[];
+  mobile(): boolean;
   cor(): number;
   reduzido(): boolean;
   /** Uma estrela foi ligada (para som e partículas). */
@@ -143,6 +160,9 @@ export class Constelacao {
   private molde: Molde = MOLDES[0];
   private centro = { x: 0, y: 0 };
   private anel = new Graphics();
+  /** Painel escuro atrás do desenho quando ele aparece por cima do planeta. */
+  private painel = new Graphics();
+  private raioToque = RAIO_TOQUE;
 
   constructor(private ctx: ContextoConstelacao) {
     this.linhasGuia.blendMode = 'add';
@@ -155,7 +175,8 @@ export class Constelacao {
       },
     });
     this.rotulo.anchor.set(0.5, 1);
-    this.container.addChild(this.linhasGuia, this.linhas, this.anel, this.estrelasC, this.rotulo);
+    this.painel.eventMode = 'none';
+    this.container.addChild(this.painel, this.linhasGuia, this.linhas, this.anel, this.estrelasC, this.rotulo);
     this.container.visible = false;
     // a área de toque é a própria camada: o planeta, por cima, continua recebendo os cliques dele
     this.container.eventMode = 'static';
@@ -176,7 +197,8 @@ export class Constelacao {
     const lugar = this.escolherLugar(molde);
     if (!lugar) return false;
     this.molde = molde;
-    const { cx, cy, l, a, ang, espelho } = lugar;
+    const { cx, cy, l, a, ang, espelho, painel } = lugar;
+    this.raioToque = this.ctx.mobile() ? RAIO_TOQUE_MOBILE : RAIO_TOQUE;
     this.centro = { x: cx, y: cy };
     const pos = this.posicoes(molde, cx, cy, l, a, ang, espelho);
     const base = this.ctx.cor();
@@ -205,6 +227,7 @@ export class Constelacao {
     this.rotulo.style.fill = this.corLinha;
     this.rotulo.position.set(cx, topo - 18);
     this.encaixarRotulo();
+    this.desenharPainel(painel);
     this.rotulo.alpha = 0;
     this.t = 0;
     this.fim = DURACAO_CONSTELACAO;
@@ -215,19 +238,31 @@ export class Constelacao {
     return true;
   }
 
-  /** Sorteia um lugar livre para o desenho: nenhuma estrela nem linha passa por trás do planeta. */
-  private escolherLugar(molde: Molde): { cx: number; cy: number; l: number; a: number; ang: number; espelho: boolean } | null {
+  /**
+   * Escolhe onde desenhar. Primeiro procura um canto livre (sem planeta, itens ou estrela da Dyson
+   * por baixo), preferindo os mais longe do planeta; se não houver, desenha grande no meio da área,
+   * por cima de tudo, com um painel escuro atrás (é o caso do celular).
+   */
+  private escolherLugar(molde: Molde): Lugar | null {
+    return this.ctx.mobile() ? this.lugarCentral(molde) : (this.lugarNoCanto(molde) ?? this.lugarCentral(molde));
+  }
+
+  private medidas(molde: Molde, lado: number): { l: number; a: number } {
+    return molde.prop >= 1 ? { l: lado, a: lado / molde.prop } : { l: lado * molde.prop, a: lado };
+  }
+
+  private lugarNoCanto(molde: Molde): Lugar | null {
     const ar = this.ctx.area();
+    const zonas = this.ctx.ocupado();
     const pl = this.ctx.planeta();
     const W = ar.x1 - ar.x0;
     const margem = 22;
-    for (let tamanho = 1; tamanho >= 0.55; tamanho -= 0.075) {
-      // lado maior do desenho: ~42% da largura livre (limitado nos computadores)
-      const lado = Math.min(Math.max(W * 0.42, 130), 230) * tamanho;
-      const l = molde.prop >= 1 ? lado : lado * molde.prop;
-      const a = molde.prop >= 1 ? lado / molde.prop : lado;
-      for (let tent = 0; tent < 50; tent++) {
-        const ang = rand(-0.35, 0.35);
+    for (let tamanho = 1; tamanho >= 0.6; tamanho -= 0.08) {
+      const lado = Math.min(Math.max(W * 0.3, 150), 230) * tamanho;
+      const { l, a } = this.medidas(molde, lado);
+      const bons: (Lugar & { d: number })[] = [];
+      for (let tent = 0; tent < 160; tent++) {
+        const ang = rand(-0.3, 0.3);
         const espelho = Math.random() < 0.5;
         const cx = rand(ar.x0, ar.x1);
         const cy = rand(ar.y0, ar.y1);
@@ -236,13 +271,64 @@ export class Constelacao {
         const topo = Math.min(...pts.map((p) => p[1]));
         if (topo - 26 < ar.y0) continue;
         if (pts.some(([x, y]) => x < ar.x0 + margem || x > ar.x1 - margem || y > ar.y1 - margem)) continue;
-        // longe do planeta: estrelas e linhas
-        if (pts.some(([x, y]) => Math.hypot(x - pl.x, y - pl.y) < pl.r * 1.1 + 16)) continue;
-        if (molde.arestas.some(([i, j]) => distSegmento(pl.x, pl.y, pts[i], pts[j]) < pl.r * 1.05)) continue;
-        return { cx, cy, l, a, ang, espelho };
+        // nada ocupado por baixo: estrelas, linhas e o rótulo
+        const livre = zonas.every(
+          (z) =>
+            pts.every(([x, y]) => Math.hypot(x - z.x, y - z.y) > z.r + 18) &&
+            molde.arestas.every(([i, j]) => distSegmento(z.x, z.y, pts[i], pts[j]) > z.r + 6) &&
+            Math.hypot(cx - z.x, topo - 18 - z.y) > z.r + 20,
+        );
+        if (!livre) continue;
+        bons.push({ cx, cy, l, a, ang, espelho, painel: false, d: Math.hypot(cx - pl.x, cy - pl.y) });
+      }
+      if (bons.length) {
+        // os mais afastados do planeta são os cantos; sorteia entre eles para variar o lugar
+        bons.sort((p, q) => q.d - p.d);
+        return bons[Math.floor(Math.random() * Math.min(bons.length, 1 + Math.floor(bons.length * 0.25)))];
       }
     }
     return null;
+  }
+
+  private lugarCentral(molde: Molde): Lugar | null {
+    const ar = this.ctx.area();
+    const pl = this.ctx.planeta();
+    // centrado no planeta e o maior possível dentro da área (com espaço para o rótulo em cima)
+    const cx = Math.max(ar.x0 + 60, Math.min(ar.x1 - 60, pl.x));
+    const meiaL = Math.min(cx - ar.x0, ar.x1 - cx) - 30;
+    // rótulo em cima (~36 px) e um respiro embaixo
+    const altLivre = ar.y1 - ar.y0 - 54;
+    if (meiaL < 60 || altLivre < 80) return null;
+    let lado = Math.min(300, meiaL * 2 * 0.95, molde.prop >= 1 ? meiaL * 2 : altLivre);
+    let { l, a } = this.medidas(molde, lado);
+    if (a > altLivre) {
+      lado *= altLivre / a;
+      ({ l, a } = this.medidas(molde, lado));
+    }
+    if (l > meiaL * 2) {
+      lado *= (meiaL * 2) / l;
+      ({ l, a } = this.medidas(molde, lado));
+    }
+    // levemente abaixo do centro da área para caber o rótulo em cima
+    const cy = Math.max(ar.y0 + 38 + a / 2, Math.min(ar.y1 - 16 - a / 2, (ar.y0 + ar.y1) / 2 + 12));
+    return { cx, cy, l, a, ang: rand(-0.12, 0.12), espelho: Math.random() < 0.5, painel: true };
+  }
+
+  /** Painel escuro arredondado atrás do desenho (só quando ele fica por cima do planeta). */
+  private desenharPainel(mostrar: boolean): void {
+    this.painel.clear();
+    if (!mostrar || !this.estrelas.length) return;
+    const ar = this.ctx.area();
+    const xs = this.estrelas.map((e) => e.x);
+    const ys = this.estrelas.map((e) => e.y);
+    const x0 = Math.max(ar.x0 - 50, Math.min(...xs) - 30);
+    const x1 = Math.min(ar.x1 - 6, Math.max(...xs) + 30);
+    const y0 = Math.max(ar.y0 - 6, Math.min(...ys) - 50);
+    const y1 = Math.min(ar.y1 + 4, Math.max(...ys) + 26);
+    this.painel
+      .roundRect(x0, y0, x1 - x0, y1 - y0, 22)
+      .fill({ color: 0x070a16, alpha: 0.72 })
+      .stroke({ width: 1.5, color: this.corLinha, alpha: 0.35 });
   }
 
   private posicoes(molde: Molde, cx: number, cy: number, l: number, a: number, ang: number, espelho: boolean): [number, number][] {
@@ -260,13 +346,13 @@ export class Constelacao {
     const est = this.estrelas;
     this.container.hitArea = {
       contains: (x: number, y: number) =>
-        this.fase === 'ativa' && est.some((e) => Math.hypot(e.x - x, e.y - y) < RAIO_TOQUE),
+        this.fase === 'ativa' && est.some((e) => Math.hypot(e.x - x, e.y - y) < this.raioToque),
     };
   }
 
   private estrelaPerto(x: number, y: number): number {
     let melhor = -1;
-    let dMelhor = RAIO_TOQUE;
+    let dMelhor = this.raioToque;
     this.estrelas.forEach((e, i) => {
       const d = Math.hypot(e.x - x, e.y - y);
       if (d < dMelhor && this.t > e.surge) {
@@ -346,6 +432,7 @@ export class Constelacao {
     this.linhas.clear();
     this.linhasGuia.clear();
     this.anel.clear();
+    this.painel.clear();
     this.atual = -1;
     this.soltar();
     this.fase = null;

@@ -15,6 +15,16 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.3',
+    data: '2026-12-16',
+    resumo: 'A constelação ficou fácil de achar, no computador e no celular.',
+    itens: [
+      { tipo: 'melhoria', texto: 'No computador a constelação aparece nos cantos livres do céu, longe do planeta e dos itens' },
+      { tipo: 'melhoria', texto: 'No celular ela aparece grande, no meio da tela, num painel escuro, e as estrelas são mais fáceis de tocar' },
+      { tipo: 'correcao', texto: 'A constelação não fica mais escondida atrás do planeta e dos itens' },
+    ],
+  },
+  {
     versao: '2.4.2',
     data: '2026-12-16',
     resumo: 'As nebulosas grandes ficaram nítidas, sem aquele borrado.',
