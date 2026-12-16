@@ -128,6 +128,15 @@
               : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
         toast({ icone: 'ufo', titulo: 'OVNI capturado!', texto, cor: 'var(--verde)' });
       }),
+      ev.on('constelacaoCompleta', ({ recompensa, nome }) => {
+        const texto =
+          recompensa.tipo === 'energia'
+            ? `Você ganhou ${fmt(recompensa.valor)} de energia.`
+            : recompensa.tipo === 'producao'
+              ? `Produção ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s!`
+              : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
+        toast({ icone: 'star-formation', titulo: `Constelação completa: ${nome}!`, texto, cor: 'var(--dourado)' });
+      }),
       ev.on('chuva', () => {
         // o palco pode cancelar a chuva (aba escondida, animação): só avisa se ela começou mesmo
         queueMicrotask(() => {

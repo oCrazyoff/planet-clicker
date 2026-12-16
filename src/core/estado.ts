@@ -27,6 +27,8 @@ export interface Estatisticas {
   ovnis: number;
   /** Meteoros destruídos na vida toda. */
   meteoros: number;
+  /** Constelações completadas na vida toda. */
+  constelacoes: number;
   tempoJogado: number;
   tempoRun: number;
   melhorColapso: number | null;
@@ -73,6 +75,8 @@ export interface Estado {
   proximoOvni: number;
   /** Segundos até a próxima chuva de meteoros (a partir do planeta 2). */
   proximaChuva: number;
+  /** Segundos até a próxima constelação aparecer no céu. */
+  proximaConstelacao: number;
   finalVisto: boolean;
   opcoes: Opcoes;
   agentes: Record<ItemId, ConfigAgente>;
@@ -117,6 +121,7 @@ export function criarEstadoInicial(): Estado {
       criticosVida: 0,
       ovnis: 0,
       meteoros: 0,
+      constelacoes: 0,
       tempoJogado: 0,
       tempoRun: 0,
       melhorColapso: null,
@@ -125,6 +130,7 @@ export function criarEstadoInicial(): Estado {
     buffs: [],
     proximoOvni: 90,
     proximaChuva: 150,
+    proximaConstelacao: 75,
     finalVisto: false,
     opcoes: {
       volume: 0.6,

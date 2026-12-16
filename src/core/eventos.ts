@@ -22,6 +22,10 @@ export interface MapaEventos {
   conquista: { id: string };
   ovni: { frota: boolean };
   ovniCapturado: { recompensa: RecompensaOvni; pequeno: boolean };
+  /** Uma constelação aparece no céu. */
+  constelacao: Record<string, never>;
+  /** O jogador ligou todas as estrelas da constelação. */
+  constelacaoCompleta: { recompensa: RecompensaOvni; nome: string };
   /** Começa uma chuva de meteoros com `qtd` meteoros. */
   chuva: { qtd: number };
   /** Um meteoro não defendido bateu no planeta. */

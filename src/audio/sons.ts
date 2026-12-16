@@ -20,7 +20,9 @@ export type NomeSom =
   | 'menu'
   | 'alerta'
   | 'meteoro'
-  | 'impacto';
+  | 'impacto'
+  | 'estrela'
+  | 'constelacao';
 
 class Sons {
   private ctx: AudioContext | null = null;
@@ -181,6 +183,19 @@ class Sons {
         this.osc('sine', 110, agora, 0.5, 0.5 * v, 35);
         this.chiado(agora, 0.45, 0.3 * v, 600, 0.6, 120);
         this.osc('square', 70, agora, 0.2, 0.06 * v, 40);
+        break;
+      case 'estrela':
+        // sininho cristalino (sobe de tom a cada estrela ligada)
+        this.osc('sine', 1046 * p, agora, 0.5, 0.12 * v);
+        this.osc('sine', 2093 * p, agora + 0.01, 0.3, 0.04 * v);
+        this.osc('triangle', 1568 * p, agora + 0.05, 0.35, 0.03 * v);
+        break;
+      case 'constelacao':
+        [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => {
+          this.osc('sine', f, agora + i * 0.07, 1.1, 0.09 * v);
+          this.osc('sine', f * 2, agora + i * 0.07 + 0.01, 0.5, 0.025 * v);
+        });
+        this.chiado(agora, 1.2, 0.04 * v, 5000, 0.7, 9000);
         break;
       case 'colapso':
         // vidro trincando + estrondo grave crescente

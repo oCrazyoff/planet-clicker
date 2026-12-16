@@ -109,6 +109,11 @@
     setTimeout(() => jogo.iniciarChuva(), 100);
   }
 
+  function constelacao() {
+    ui.modal = null;
+    setTimeout(() => jogo.iniciarConstelacao(), 100);
+  }
+
   function desligar() {
     jogo.estado.opcoes.debug = false;
     jogo.velocidade = 1;
@@ -182,6 +187,7 @@
     <button class="btn" onclick={() => ovni(false)}><Icone n="ufo" /> OVNI</button>
     <button class="btn" onclick={() => ovni(true)}><Icone n="ufo" /> Frota</button>
     <button class="btn" onclick={chuva}><Icone n="meteor-impact" /> Chuva de meteoros</button>
+    <button class="btn" onclick={constelacao}><Icone n="star-formation" /> Constelação</button>
   </div>
 </section>
 

@@ -15,6 +15,17 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.2.0',
+    data: '2026-12-16',
+    resumo: 'Constelações aparecem no céu! Ligue as estrelas e ganhe prêmios.',
+    itens: [
+      { tipo: 'novo', texto: 'Evento constelação: de vez em quando um desenho de estrelas aparece no fundo. Toque ou arraste o dedo de estrela em estrela para ligar tudo antes que ela suma' },
+      { tipo: 'novo', texto: 'Completar a constelação dá prêmio igual ao do OVNI: energia, produção turbinada ou cliques turbinados' },
+      { tipo: 'novo', texto: '9 constelações diferentes, cada uma com seu nome, na cor do planeta' },
+      { tipo: 'melhoria', texto: 'Constelações completas aparecem nas Estatísticas' },
+    ],
+  },
+  {
     versao: '2.1.1',
     data: '2026-12-15',
     resumo: 'A loja do celular ficou mais fácil de abrir, fechar e ajustar.',

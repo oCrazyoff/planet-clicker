@@ -51,6 +51,8 @@ export class Jogo {
   ovniAtivo = false;
   /** Chuva de meteoros acontecendo (não é salvo). */
   chuvaAtiva = false;
+  /** Constelação no céu (não é salvo). */
+  constelacaoAtiva = false;
   /** Multiplica a passagem do tempo (menu de debug). */
   velocidade = 1;
 
@@ -254,6 +256,52 @@ export class Jogo {
     return recompensa;
   }
 
+  // ---------- Constelação ----------
+
+  private agendarConstelacao(): void {
+    this.estado.proximaConstelacao = 120 + Math.random() * 120;
+  }
+
+  /** Mostra uma constelação agora (também usado pelo menu de debug). */
+  iniciarConstelacao(): boolean {
+    if (this.constelacaoAtiva || this.estado.noHorizonte) return false;
+    this.constelacaoAtiva = true;
+    this.agendarConstelacao();
+    this.eventos.emit('constelacao', {});
+    return true;
+  }
+
+  /** Não coube no céu agora (loja aberta numa tela pequena, por exemplo): tenta de novo logo. */
+  constelacaoAdiada(): void {
+    this.constelacaoAtiva = false;
+    this.estado.proximaConstelacao = 20;
+  }
+
+  /** O palco avisa quando a constelação sumiu do céu (completa ou não). */
+  constelacaoTerminou(): void {
+    this.constelacaoAtiva = false;
+  }
+
+  /**
+   * Todas as estrelas ligadas: recompensa igual à do OVNI (energia, produção ou cliques turbinados),
+   * com um pouco mais de energia por estrela do desenho.
+   */
+  completarConstelacao(estrelas: number, nome: string): RecompensaOvni {
+    const e = this.estado;
+    const c = this.calc;
+    const energiaBase = Math.max(this.epsAtual() * 600, c.clique * 300, 50) * (0.6 + estrelas * 0.08);
+    const sorteio = Math.random();
+    let recompensa: RecompensaOvni;
+    if (sorteio < 0.5) recompensa = { tipo: 'energia', valor: energiaBase };
+    else if (sorteio < 0.85) recompensa = { tipo: 'producao', mult: 7, duracao: 30 * c.duracaoOvni };
+    else recompensa = { tipo: 'clique', mult: 50, duracao: 10 * c.duracaoOvni };
+    if (recompensa.tipo === 'energia') this.ganhar(recompensa.valor);
+    else e.buffs.push({ tipo: recompensa.tipo, mult: recompensa.mult, restante: recompensa.duracao, total: recompensa.duracao });
+    e.stats.constelacoes++;
+    this.eventos.emit('constelacaoCompleta', { recompensa, nome });
+    return recompensa;
+  }
+
   // ---------- Chuva de meteoros (evento ruim) ----------
 
   private agendarChuva(): void {
@@ -341,6 +389,7 @@ export class Jogo {
     e.stats.tempoRun = 0;
     e.buffs = [];
     this.chuvaAtiva = false;
+    this.constelacaoAtiva = false;
     this.combo = 1;
     e.planeta = 1;
     this.planetaAvisado = 0;
@@ -422,7 +471,7 @@ export class Jogo {
     }
 
     // OVNI
-    if (e.planeta >= 3 && !this.ovniAtivo) {
+    if (e.planeta >= 3 && !this.ovniAtivo && !this.constelacaoAtiva) {
       e.proximoOvni -= dt;
       if (e.proximoOvni <= 0) {
         this.ovniAtivo = true;
@@ -432,9 +481,15 @@ export class Jogo {
     }
 
     // Chuva de meteoros (planeta 2 em diante, nunca junto com o OVNI)
-    if (e.planeta >= 2 && !this.chuvaAtiva && !this.ovniAtivo) {
+    if (e.planeta >= 2 && !this.chuvaAtiva && !this.ovniAtivo && !this.constelacaoAtiva) {
       e.proximaChuva -= dt;
       if (e.proximaChuva <= 0) this.iniciarChuva();
+    }
+
+    // Constelação (desde o começo, nunca junto com o OVNI ou a chuva)
+    if (!this.constelacaoAtiva && !this.ovniAtivo && !this.chuvaAtiva) {
+      e.proximaConstelacao -= dt;
+      if (e.proximaConstelacao <= 0) this.iniciarConstelacao();
     }
 
     this.timerConquistas += dt;

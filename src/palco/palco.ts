@@ -9,6 +9,7 @@ import { Particulas } from './particulas';
 import { Numeros } from './numeros';
 import { ItensCena } from './itensCena';
 import { desenharMeteoro, desenharOvni } from './desenhos';
+import { Constelacao } from './constelacao';
 import { FRAG_BURACO } from './shaders';
 import { criarMeshShader, hexParaNum, rand } from './util';
 import { sons, type NomeSom } from '../audio/sons';
@@ -78,6 +79,9 @@ export class Palco {
   private chuva = { total: 0, atingidos: 0, timerCanhao: 0 };
   /** Parte da tela onde o espaço aparece (sem o HUD em cima e sem a loja ao lado). */
   private areaVisivel = { x0: 0, x1: 0, y0: 0 };
+  /** Fim da área livre embaixo (acima da gaveta da loja no celular). */
+  private baseVisivel = 0;
+  private constelacao!: Constelacao;
 
   private t = 0;
   private tremor = 0;
@@ -114,9 +118,45 @@ export class Palco {
     this.veu.alpha = 0;
     this.veu.eventMode = 'none';
 
+    this.constelacao = new Constelacao({
+      // os botões redondos ficam na esquerda e, no computador, as notícias e a dica ficam embaixo
+      area: () => {
+        const mobile = this.app.screen.width < BREAK_MOBILE;
+        return { ...this.areaVisivel, x0: this.areaVisivel.x0 + 64, y1: this.baseVisivel - (mobile ? 0 : 90) };
+      },
+      planeta: () => ({ ...this.centro, r: this.escala * 100 }),
+      cor: () => hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque),
+      reduzido: () => this.reduzido(),
+      ligou: (x, y, n, total) => {
+        sons.destravar();
+        sons.tocar('estrela', { pitch: 1 + (n / total) * 0.9 });
+        this.particulasTela.emitir(x, y, {
+          qtd: this.reduzido() ? 5 : 12, cor: [0xffffff, hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque)],
+          velocidade: [30, 110], vida: [0.3, 0.7], tamanho: [1.5, 3.5], brilho: true,
+        });
+      },
+      completou: (x, y, estrelas, nome) => {
+        const r = this.jogo.completarConstelacao(estrelas.length, nome);
+        sons.tocar('constelacao');
+        const cor = hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque);
+        for (const e of estrelas) {
+          this.particulasTela.emitir(e.x, e.y, {
+            qtd: this.reduzido() ? 6 : 16, cor: [0xffffff, 0xffe066, cor], velocidade: [40, 180], vida: [0.5, 1.1], tamanho: [2, 4.5], brilho: true,
+          });
+        }
+        const texto =
+          r.tipo === 'energia' ? `+${fmt(r.valor)} energia` : r.tipo === 'producao' ? `Produção ×${r.mult}!` : `Clique ×${r.mult}!`;
+        const W = this.app.screen.width;
+        const xm = Math.max(110, Math.min(W - 110, x));
+        this.numeros.mostrar(xm, y, texto, { cor: 0xffe066, escala: 1.3, vida: 2 });
+      },
+      terminou: () => this.jogo.constelacaoTerminou(),
+    });
+
     this.app.stage.addChild(
       this.fundo.container,
       this.buraco.mesh,
+      this.constelacao.container,
       this.mundo,
       this.camadaOvni,
       this.camadaMeteoros,
@@ -202,6 +242,7 @@ export class Palco {
       const topo = 178;
       this.areaVisivel = { x0: 0, x1: W, y0: topo };
       const base = H - (this.gaveta || H * 0.44) - 6;
+      this.baseVisivel = base;
       this.centro = { x: W / 2, y: (topo + base) / 2 + 6 };
       // no celular as órbitas podem passar um pouco da borda: o planeta é o que importa
       R = Math.max(40, Math.min((base - topo) / 3.6, W / 3.9));
@@ -210,6 +251,7 @@ export class Palco {
       const topo = 215;
       this.areaVisivel = { x0: 0, x1: area, y0: topo - 40 };
       const base = H - 20;
+      this.baseVisivel = base;
       this.centro = { x: area / 2, y: (topo + base) / 2 };
       R = Math.max(60, Math.min((base - topo) / 4.3, area / 4.8));
     }
@@ -285,6 +327,19 @@ export class Palco {
     });
     ev.on('ovni', ({ frota }) => this.soltarOvni(frota));
     ev.on('chuva', ({ qtd }) => this.comecarChuva(qtd));
+    ev.on('constelacao', () => {
+      // fora do planeta, no meio de uma animação ou com a aba escondida, não aparece
+      if (this.modoHorizonte || this.animando || document.hidden) {
+        this.jogo.constelacaoTerminou();
+        return;
+      }
+      // sem espaço livre no céu agora: tenta de novo daqui a pouco
+      if (!this.constelacao.mostrar()) {
+        this.jogo.constelacaoAdiada();
+        return;
+      }
+      sons.tocar('estrela', { pitch: 0.8, volume: 0.6 });
+    });
   }
 
   // ---------- Efeitos ----------
@@ -659,6 +714,7 @@ export class Palco {
   animarColapso(rapido: boolean): Promise<void> {
     this.animando = true;
     this.limparMeteoros();
+    this.constelacao.limpar();
     sons.abafar(true);
     sons.tocar('colapso');
     const furoMundo = new Point(this.rachadura.x, this.rachadura.y);
@@ -745,6 +801,7 @@ export class Palco {
     this.mundo.visible = false;
     this.limparOvnis();
     this.limparMeteoros();
+    this.constelacao.limpar();
     this.itens.limpar();
     this.resetarSuporte();
     this.fundo.brilho = 0.45;
@@ -806,6 +863,7 @@ export class Palco {
     this.animando = true;
     this.limparOvnis();
     this.limparMeteoros();
+    this.constelacao.limpar();
     sons.tocar('colapso');
     const trincas = new Graphics();
     this.suporte.addChild(trincas);
@@ -955,6 +1013,7 @@ export class Palco {
     this.numeros.update(dt);
     this.atualizarOvnis(dt);
     this.atualizarMeteoros(dt);
+    this.constelacao.update(dt);
     this.atualizarSegurar(dt);
     this.buraco.u.uTime = (this.buraco.u.uTime as number) + dt * this.velocidadeBuraco;
 
@@ -986,6 +1045,7 @@ export class Palco {
   recarregar(): void {
     this.limparOvnis();
     this.limparMeteoros();
+    this.constelacao.limpar();
     if (this.jogo.estado.noHorizonte) {
       this.entrarHorizonte(false);
     } else {
