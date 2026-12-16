@@ -106,9 +106,18 @@
         </div>
       {/if}
       {#each v.buffs as b, i (i)}
-        <div class="chip buff" style:--k={b.restante / b.total}>
-          <Icone n={b.tipo === 'producao' ? 'power-lightning' : 'click'} />
-          {b.tipo === 'producao' ? 'Produção' : 'Clique'} <b class="num">×{b.mult}</b>
+        <div class="chip buff" class:ruim={b.tipo === 'tempestade' || b.tipo === 'sobrecarga' || b.mult < 1} style:--k={b.restante / b.total}>
+          {#if b.tipo === 'producao'}
+            <Icone n="power-lightning" /> Produção <b class="num">×{b.mult}</b>
+          {:else if b.tipo === 'clique'}
+            <Icone n={b.mult < 1 ? 'static-waves' : 'click'} /> Clique <b class="num">×{b.mult}</b>
+          {:else if b.tipo === 'desconto'}
+            <Icone n="price-tag" /> Preços <b class="num">−{Math.round((1 - b.mult) * 100)}%</b>
+          {:else if b.tipo === 'tempestade'}
+            <Icone n="sun-radiations" /> Tempestade solar
+          {:else}
+            <Icone n="lightning-dissipation" /> Sobrecarga
+          {/if}
           <span class="tempo num">{Math.ceil(b.restante)}s</span>
         </div>
       {/each}
@@ -316,6 +325,9 @@
   }
   .chip.buff {
     color: var(--verde);
+  }
+  .chip.buff.ruim {
+    color: #ff6b5f;
   }
   .chip.eco {
     color: var(--roxo-claro);

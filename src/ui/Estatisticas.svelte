@@ -22,6 +22,8 @@
       ['Upgrades comprados', `${e.upgrades.length}/62`],
       ['OVNIs capturados', fmtInteiro(s.ovnis)],
       ['Meteoros destruídos', fmtInteiro(s.meteoros)],
+      ['Constelações completas', fmtInteiro(s.constelacoes)],
+      ['Auroras absorvidas', fmtInteiro(s.auroras)],
       ['Tempo nesta run', fmtTempo(s.tempoRun)],
       ['Tempo jogado', fmtTempo(s.tempoJogado)],
       ['Planeta mais longe', `${e.planetaMaxVida}`],

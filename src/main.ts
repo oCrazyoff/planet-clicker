@@ -39,6 +39,7 @@ if (import.meta.env.DEV) {
     },
     materia: (n: number) => (jogo.estado.materiaEscura += n),
     ovni: () => jogo.eventos.emit('ovni', { frota: false }),
+    constelacao: () => jogo.iniciarConstelacao(),
   };
 }
 

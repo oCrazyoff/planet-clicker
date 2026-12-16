@@ -25,6 +25,7 @@
   import Icone from './Icone.svelte';
   import { ITENS } from '../data/itens';
   import { concluir, noMaximo, precarregarImagens, progresso } from '../carregamento';
+  import { EFEITO_AURORA_POR_ID, TEMPO_ESCOLHA_AURORA } from '../data/aurora';
 
   let host: HTMLDivElement;
   let pronto = $state(false);
@@ -62,6 +63,7 @@
       agentes: nivel(e, 'agentes') > 0 || nivel(e, 'gerente') > 0,
       meteoros: pronto && ui.chuva ? palco.meteorosRestantes() : 0,
       gaveta: pronto ? palco.alturaGaveta() : 0,
+      auroraK: Math.max(0, Math.min(1, jogo.auroraRestante / TEMPO_ESCOLHA_AURORA)),
     };
   });
 
@@ -128,6 +130,15 @@
               : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
         toast({ icone: 'ufo', titulo: 'OVNI capturado!', texto, cor: 'var(--verde)' });
       }),
+      ev.on('constelacaoCompleta', ({ recompensa, nome }) => {
+        const texto =
+          recompensa.tipo === 'energia'
+            ? `Você ganhou ${fmt(recompensa.valor)} de energia.`
+            : recompensa.tipo === 'producao'
+              ? `Produção ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s!`
+              : `Cliques ×${recompensa.mult} por ${Math.round(recompensa.duracao)}s! Clique rápido!`;
+        toast({ icone: 'star-formation', titulo: `Constelação completa: ${nome}!`, texto, cor: 'var(--dourado)' });
+      }),
       ev.on('chuva', () => {
         // o palco pode cancelar a chuva (aba escondida, animação): só avisa se ela começou mesmo
         queueMicrotask(() => {
@@ -151,6 +162,22 @@
           });
         }
       }),
+      ev.on('aurora', () => {
+        // o palco pode cancelar a aurora (aba escondida, animação): só mostra a escolha se ela apareceu mesmo
+        queueMicrotask(() => {
+          if (jogo.aurora === 'escolha') ui.aurora = true;
+        });
+      }),
+      ev.on('auroraResultado', ({ efeito, bom }) => {
+        ui.aurora = false;
+        const def = EFEITO_AURORA_POR_ID[efeito];
+        toast(
+          { icone: def.icone, titulo: `Aurora ${bom ? 'verde' : 'vermelha'}: ${def.nome}`, texto: def.texto, cor: bom ? 'var(--verde)' : '#ff5a4f' },
+          5500,
+        );
+        salvarAgora();
+      }),
+      ev.on('auroraFim', () => (ui.aurora = false)),
       ev.on('planetaDescoberto', ({ indice }) => {
         const def = planetaDef(indice);
         toast({ icone: 'rocket-flight', titulo: `${def.nome} descoberto!`, texto: 'Abra o mapa e pague a viagem para chegar lá.', cor: def.corDestaque }, 6000);
@@ -262,6 +289,23 @@
     <span class="ic"><Icone n="meteor-impact" /></span>
     <span><b>Chuva de meteoros!</b> Toque neles</span>
     <span class="resta num">{v.meteoros}</span>
+  </div>
+{/if}
+
+{#if ui.aurora && !ui.animando}
+  <div class="aposta-aurora" style:--x="{v.centro?.x ?? 0}px" style:--gaveta="{v.gaveta}px" style:--k={v.auroraK} role="dialog" aria-label="Aurora boreal">
+    <div class="cabeca">
+      <span class="ic"><Icone n="sparkles" /></span>
+      <div>
+        <b>Aurora boreal!</b>
+        <p><span class="longo">Absorver a energia? Pode ser bom… ou ruim.</span><span class="curto">Bom ou ruim?</span></p>
+      </div>
+    </div>
+    <div class="botoes">
+      <button class="btn" onclick={() => jogo.ignorarAurora()}>Ignorar</button>
+      <button class="btn absorver" onclick={() => { sons.destravar(); jogo.absorverAurora(); }}><Icone n="sparkles" /> Absorver</button>
+    </div>
+    <div class="tempo"></div>
   </div>
 {/if}
 
@@ -456,6 +500,77 @@
       box-shadow: 0 0 4px rgba(255, 90, 79, 0.2);
     }
   }
+  /* aposta da aurora: absorver (bom ou ruim) ou ignorar */
+  .aposta-aurora {
+    position: fixed;
+    top: 232px;
+    left: var(--x);
+    translate: -50% 0;
+    z-index: 30;
+    width: min(340px, calc(100vw - 24px));
+    padding: 10px 10px 12px;
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(20, 30, 52, 0.94), rgba(36, 18, 58, 0.94));
+    border: 1px solid rgba(160, 140, 255, 0.55);
+    box-shadow: 0 0 26px rgba(111, 231, 255, 0.3), 0 0 40px rgba(194, 123, 255, 0.2);
+    overflow: hidden;
+    animation: aviso-entra 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), brilho-aurora 3s ease-in-out infinite;
+  }
+  .aposta-aurora .cabeca {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .aposta-aurora .ic {
+    font-size: 22px;
+    color: #9fe9ff;
+    filter: drop-shadow(0 0 6px #c27bff);
+  }
+  .aposta-aurora b {
+    font-size: 15px;
+    background: linear-gradient(90deg, #6fe7ff, #c27bff);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+  .aposta-aurora p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: #d6dcff;
+  }
+  .aposta-aurora .botoes {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .aposta-aurora .btn {
+    flex: 1;
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+  .aposta-aurora .absorver {
+    background: linear-gradient(90deg, #3fb8d8, #9b5de5);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 700;
+  }
+  .aposta-aurora .curto {
+    display: none;
+  }
+  .aposta-aurora .tempo {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: calc(var(--k) * 100%);
+    background: linear-gradient(90deg, #6fe7ff, #c27bff);
+    transition: width 0.15s linear;
+  }
+  @keyframes brilho-aurora {
+    50% {
+      box-shadow: 0 0 14px rgba(194, 123, 255, 0.35), 0 0 30px rgba(111, 231, 255, 0.15);
+    }
+  }
   .banner {
     position: fixed;
     left: 0;
@@ -621,6 +736,53 @@
       left: 50%;
       font-size: 12px;
       padding: 5px 6px 5px 10px;
+    }
+    /* no celular fica logo acima da loja, perto do polegar */
+    .aposta-aurora {
+      top: auto;
+      bottom: calc(var(--gaveta) + 10px);
+      left: 50%;
+    }
+  }
+  /* tela estreita: tudo numa linha só, para não esconder o planeta */
+  @media (max-width: 440px) {
+    .aposta-aurora {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 8px 10px;
+    }
+    .aposta-aurora .cabeca {
+      flex: 1;
+      min-width: 0;
+      align-items: center;
+      gap: 6px;
+    }
+    .aposta-aurora .ic {
+      font-size: 18px;
+    }
+    .aposta-aurora b {
+      font-size: 13.5px;
+      white-space: nowrap;
+    }
+    .aposta-aurora p {
+      font-size: 12px;
+    }
+    .aposta-aurora .longo {
+      display: none;
+    }
+    .aposta-aurora .curto {
+      display: inline;
+    }
+    .aposta-aurora .botoes {
+      margin-top: 0;
+      gap: 6px;
+    }
+    .aposta-aurora .btn {
+      flex: none;
+      min-height: 40px;
+      padding: 6px 10px;
+      font-size: 13px;
     }
     .toasts {
       left: 8px;

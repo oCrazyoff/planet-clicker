@@ -1,4 +1,4 @@
-import { Application, Circle, Container, Graphics, Point, type FederatedPointerEvent } from 'pixi.js';
+import { Application, Circle, Container, Graphics, Point, Sprite, type FederatedPointerEvent } from 'pixi.js';
 import gsap from 'gsap';
 import type { Jogo } from '../core/jogo';
 import { planetaDef } from '../data/planetas';
@@ -9,8 +9,10 @@ import { Particulas } from './particulas';
 import { Numeros } from './numeros';
 import { ItensCena } from './itensCena';
 import { desenharMeteoro, desenharOvni } from './desenhos';
-import { FRAG_BURACO } from './shaders';
-import { criarMeshShader, hexParaNum, rand } from './util';
+import { Constelacao } from './constelacao';
+import { FRAG_AURORA, FRAG_BURACO } from './shaders';
+import { criarMeshShader, hexParaNum, rand, texturaBrilho } from './util';
+import { EFEITO_AURORA_POR_ID, QTD_FRAGMENTOS, type EfeitoAurora } from '../data/aurora';
 import { sons, type NomeSom } from '../audio/sons';
 import type { RecompensaOvni } from '../core/eventos';
 import { nivel } from '../core/estado';
@@ -39,6 +41,28 @@ interface Meteoro {
   giro: number;
   /** Já foi mirado por um canhão (o laser está a caminho). */
   mirado: boolean;
+}
+
+interface Fragmento {
+  c: Container;
+  x: number;
+  y: number;
+  vel: number;
+  fase: number;
+  /** Segundos até aparecer. */
+  espera: number;
+  vida: number;
+}
+
+/** Cores da aurora: base e topo das cortinas. */
+const CORES_AURORA = {
+  misterio: [0x6fe7ff, 0xc27bff],
+  boa: [0x5dffb0, 0x22d38a],
+  ruim: [0xff4a3d, 0xc0175a],
+} as const;
+
+function rgb(n: number): [number, number, number] {
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
 /** Ângulo equivalente a `alvo` mais perto de `atual` (gira pelo caminho curto). */
@@ -72,12 +96,26 @@ export class Palco {
     uAlpha: { value: 1, type: 'f32' },
   });
   private veu = new Graphics();
+  private aurora = criarMeshShader(100, FRAG_AURORA, {
+    uTime: { value: 0, type: 'f32' },
+    uAlpha: { value: 0, type: 'f32' },
+    uAspecto: { value: 2, type: 'f32' },
+    uCorA: { value: new Float32Array(rgb(CORES_AURORA.misterio[0])), type: 'vec3<f32>' },
+    uCorB: { value: new Float32Array(rgb(CORES_AURORA.misterio[1])), type: 'vec3<f32>' },
+  });
+  /** Brilho e cores atuais da aurora (animados pelo gsap). */
+  private auroraVis = { alpha: 0, a: rgb(CORES_AURORA.misterio[0]), b: rgb(CORES_AURORA.misterio[1]) };
+  private camadaFragmentos = new Container();
+  private fragmentos: Fragmento[] = [];
   private ovnis: Ovni[] = [];
   private camadaMeteoros = new Container();
   private meteoros: Meteoro[] = [];
   private chuva = { total: 0, atingidos: 0, timerCanhao: 0 };
   /** Parte da tela onde o espaço aparece (sem o HUD em cima e sem a loja ao lado). */
   private areaVisivel = { x0: 0, x1: 0, y0: 0 };
+  /** Fim da área livre embaixo (acima da gaveta da loja no celular). */
+  private baseVisivel = 0;
+  private constelacao!: Constelacao;
 
   private t = 0;
   private tremor = 0;
@@ -114,12 +152,53 @@ export class Palco {
     this.veu.alpha = 0;
     this.veu.eventMode = 'none';
 
+    this.constelacao = new Constelacao({
+      // os botões redondos ficam na esquerda e, no computador, as notícias e a dica ficam embaixo
+      area: () => {
+        const mobile = this.app.screen.width < BREAK_MOBILE;
+        return { ...this.areaVisivel, x0: this.areaVisivel.x0 + 64, y1: this.baseVisivel - (mobile ? 0 : 90) };
+      },
+      planeta: () => ({ ...this.centro, r: this.escala * 100 }),
+      cor: () => hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque),
+      reduzido: () => this.reduzido(),
+      ligou: (x, y, n, total) => {
+        sons.destravar();
+        sons.tocar('estrela', { pitch: 1 + (n / total) * 0.9 });
+        this.particulasTela.emitir(x, y, {
+          qtd: this.reduzido() ? 5 : 12, cor: [0xffffff, hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque)],
+          velocidade: [30, 110], vida: [0.3, 0.7], tamanho: [1.5, 3.5], brilho: true,
+        });
+      },
+      completou: (x, y, estrelas, nome) => {
+        const r = this.jogo.completarConstelacao(estrelas.length, nome);
+        sons.tocar('constelacao');
+        const cor = hexParaNum(planetaDef(this.jogo.estado.planeta).corDestaque);
+        for (const e of estrelas) {
+          this.particulasTela.emitir(e.x, e.y, {
+            qtd: this.reduzido() ? 6 : 16, cor: [0xffffff, 0xffe066, cor], velocidade: [40, 180], vida: [0.5, 1.1], tamanho: [2, 4.5], brilho: true,
+          });
+        }
+        const texto =
+          r.tipo === 'energia' ? `+${fmt(r.valor)} energia` : r.tipo === 'producao' ? `Produção ×${r.mult}!` : `Clique ×${r.mult}!`;
+        const W = this.app.screen.width;
+        const xm = Math.max(110, Math.min(W - 110, x));
+        this.numeros.mostrar(xm, y, texto, { cor: 0xffe066, escala: 1.3, vida: 2 });
+      },
+      terminou: () => this.jogo.constelacaoTerminou(),
+    });
+    this.aurora.mesh.visible = false;
+    this.aurora.mesh.blendMode = 'add';
+    this.aurora.mesh.eventMode = 'none';
+
     this.app.stage.addChild(
       this.fundo.container,
+      this.aurora.mesh,
       this.buraco.mesh,
+      this.constelacao.container,
       this.mundo,
       this.camadaOvni,
       this.camadaMeteoros,
+      this.camadaFragmentos,
       this.particulasTela.container,
       this.numeros.container,
       this.veu,
@@ -202,6 +281,7 @@ export class Palco {
       const topo = 178;
       this.areaVisivel = { x0: 0, x1: W, y0: topo };
       const base = H - (this.gaveta || H * 0.44) - 6;
+      this.baseVisivel = base;
       this.centro = { x: W / 2, y: (topo + base) / 2 + 6 };
       // no celular as órbitas podem passar um pouco da borda: o planeta é o que importa
       R = Math.max(40, Math.min((base - topo) / 3.6, W / 3.9));
@@ -210,6 +290,7 @@ export class Palco {
       const topo = 215;
       this.areaVisivel = { x0: 0, x1: area, y0: topo - 40 };
       const base = H - 20;
+      this.baseVisivel = base;
       this.centro = { x: area / 2, y: (topo + base) / 2 };
       R = Math.max(60, Math.min((base - topo) / 4.3, area / 4.8));
     }
@@ -223,6 +304,13 @@ export class Palco {
     this.itens.definirPosDyson((sx - this.centro.x) / this.escala, (sy - this.centro.y) / this.escala);
     this.veu.clear().rect(0, 0, W, H).fill(this.corVeu);
     if (this.modoHorizonte) this.posicionarBuracoHorizonte();
+    // a aurora ocupa o céu de cima até um pouco acima do planeta
+    const { x0, x1 } = this.areaVisivel;
+    const larg = x1 - x0;
+    const alt = Math.max(160, this.centro.y - (mobile ? 10 : 30));
+    this.aurora.mesh.position.set(x0 + larg / 2, alt / 2);
+    this.aurora.mesh.scale.set(larg / 200, alt / 200);
+    this.aurora.u.uAspecto = larg / alt;
   }
 
   /** Posição do planeta na tela (para a interface). */
@@ -285,6 +373,189 @@ export class Palco {
     });
     ev.on('ovni', ({ frota }) => this.soltarOvni(frota));
     ev.on('chuva', ({ qtd }) => this.comecarChuva(qtd));
+    ev.on('constelacao', () => {
+      // fora do planeta, no meio de uma animação ou com a aba escondida, não aparece
+      if (this.modoHorizonte || this.animando || document.hidden) {
+        this.jogo.constelacaoTerminou();
+        return;
+      }
+      // sem espaço livre no céu agora: tenta de novo daqui a pouco
+      if (!this.constelacao.mostrar()) {
+        this.jogo.constelacaoAdiada();
+        return;
+      }
+      sons.tocar('estrela', { pitch: 0.8, volume: 0.6 });
+    });
+    ev.on('aurora', () => this.mostrarAurora());
+    ev.on('auroraResultado', ({ efeito, bom }) => this.revelarAurora(efeito, bom));
+    ev.on('auroraPulso', ({ perda }) => this.pulsoAurora(perda));
+    ev.on('auroraFim', () => this.esconderAurora());
+  }
+
+  // ---------- Aurora boreal ----------
+
+  private mudarCoresAurora(cores: readonly [number, number], dur: number): void {
+    const v = this.auroraVis;
+    const alvoA = rgb(cores[0]);
+    const alvoB = rgb(cores[1]);
+    gsap.killTweensOf(v.a);
+    gsap.killTweensOf(v.b);
+    gsap.to(v.a, { 0: alvoA[0], 1: alvoA[1], 2: alvoA[2], duration: dur, ease: 'power2.out' });
+    gsap.to(v.b, { 0: alvoB[0], 1: alvoB[1], 2: alvoB[2], duration: dur, ease: 'power2.out' });
+  }
+
+  private mostrarAurora(): void {
+    // fora do planeta, no meio de uma animação ou com a aba escondida, a aurora não acontece
+    if (this.modoHorizonte || this.animando || document.hidden) {
+      this.jogo.cancelarAurora();
+      return;
+    }
+    sons.tocar('aurora');
+    const v = this.auroraVis;
+    v.a = rgb(CORES_AURORA.misterio[0]);
+    v.b = rgb(CORES_AURORA.misterio[1]);
+    gsap.killTweensOf(v);
+    gsap.to(v, { alpha: 1, duration: 2.5, ease: 'power1.inOut' });
+  }
+
+  /** A cor da aurora mostra o resultado da aposta: verde é bom, vermelho é ruim. */
+  private revelarAurora(efeito: EfeitoAurora, bom: boolean): void {
+    const def = EFEITO_AURORA_POR_ID[efeito];
+    sons.tocar(bom ? 'auroraBoa' : 'auroraRuim');
+    this.mudarCoresAurora(bom ? CORES_AURORA.boa : CORES_AURORA.ruim, 0.9);
+    const v = this.auroraVis;
+    gsap.killTweensOf(v);
+    gsap.timeline().to(v, { alpha: 1.7, duration: 0.25, ease: 'power2.out' }).to(v, { alpha: 1.1, duration: 1.2, ease: 'power2.inOut' });
+    const cor = bom ? 0x5dffb0 : 0xff5a4f;
+    const { x, y, raio } = this.centroTela();
+    this.numeros.mostrar(x, y - raio * 0.35, def.nome, { cor, escala: this.app.screen.width < 440 ? 0.95 : 1.4, vida: 2 });
+    // a luz desce da aurora até o planeta
+    for (let i = 0; i < 5; i++) {
+      this.particulasTela.emitir(rand(this.areaVisivel.x0 + 20, this.areaVisivel.x1 - 20), rand(60, y - raio), {
+        qtd: this.reduzido() ? 4 : 10, cor: [cor, 0xffffff], velocidade: [30, 120], vida: [0.6, 1.3], tamanho: [2, 4.5],
+        brilho: true, alvo: { x, y, forca: 3 },
+      });
+    }
+    if (!bom) this.tremer(5);
+    if (efeito === 'fragmentos') this.soltarFragmentos();
+  }
+
+  private pulsoAurora(perda: number): void {
+    if (this.modoHorizonte) return;
+    sons.tocar('impacto', { volume: 0.45 });
+    this.tremer(4);
+    this.apertar(0.05);
+    const v = this.auroraVis;
+    gsap.killTweensOf(v);
+    gsap.timeline().to(v, { alpha: 1.8, duration: 0.12 }).to(v, { alpha: 1.1, duration: 0.6 });
+    this.particulas.emitir(0, 0, {
+      qtd: this.reduzido() ? 10 : 26, cor: [0xff5a4f, 0xff2e88, 0xffffff], velocidade: [80, 240], vida: [0.3, 0.8], tamanho: [1.5, 4], brilho: true,
+    });
+    if (perda > 0) {
+      const { x, y, raio } = this.centroTela();
+      this.numeros.mostrar(x, y - raio * 0.4, `-${fmt(perda)}`, { cor: 0xff5a4f, escala: 1.2, vida: 1.3 });
+    }
+  }
+
+  private esconderAurora(): void {
+    const v = this.auroraVis;
+    gsap.killTweensOf(v);
+    gsap.to(v, { alpha: 0, duration: 2.2, ease: 'power1.inOut' });
+    for (const f of this.fragmentos) f.vida = Math.min(f.vida, 0.6);
+  }
+
+  private limparAurora(): void {
+    gsap.killTweensOf(this.auroraVis);
+    this.auroraVis.alpha = 0;
+    for (const f of this.fragmentos) f.c.destroy({ children: true });
+    this.fragmentos = [];
+  }
+
+  /** Fragmentos de luz: cristais que caem da aurora; cada toque dá energia. */
+  private soltarFragmentos(): void {
+    const { x0, x1, y0 } = this.areaVisivel;
+    const tex = texturaBrilho(64);
+    for (let i = 0; i < QTD_FRAGMENTOS; i++) {
+      const c = new Container();
+      const brilho = new Sprite(tex);
+      brilho.anchor.set(0.5);
+      brilho.scale.set(0.9);
+      brilho.tint = 0x5dffb0;
+      brilho.blendMode = 'add';
+      const cristal = new Graphics()
+        .poly([0, -15, 8, 0, 0, 15, -8, 0]).fill({ color: 0xc8ffe6 }).stroke({ width: 1.5, color: 0x5dffb0 })
+        .poly([0, -15, 8, 0, 0, 0]).fill({ color: 0xffffff, alpha: 0.7 });
+      c.addChild(brilho, cristal);
+      c.hitArea = new Circle(0, 0, 34);
+      c.eventMode = 'static';
+      c.cursor = 'pointer';
+      c.visible = false;
+      const f: Fragmento = {
+        c,
+        x: rand(x0 + 30, x1 - 30),
+        y: y0 + rand(-10, 50),
+        vel: rand(28, 48),
+        fase: rand(0, 6.28),
+        espera: (i / QTD_FRAGMENTOS) * 3 + rand(0, 0.3),
+        vida: rand(7.5, 8.5),
+      };
+      c.on('pointerdown', () => {
+        sons.destravar();
+        this.coletarFragmento(f);
+      });
+      this.camadaFragmentos.addChild(c);
+      this.fragmentos.push(f);
+    }
+  }
+
+  private coletarFragmento(f: Fragmento): void {
+    if (!this.fragmentos.includes(f) || f.espera > 0) return;
+    const valor = this.jogo.coletarFragmento();
+    sons.tocar('fragmento', { pitch: rand(0.9, 1.2) });
+    this.particulasTela.emitir(f.x, f.y, {
+      qtd: this.reduzido() ? 8 : 20, cor: [0x5dffb0, 0xc8ffe6, 0xffffff], velocidade: [50, 200], vida: [0.3, 0.8], tamanho: [1.5, 4], brilho: true,
+    });
+    this.numeros.mostrar(f.x, f.y - 14, `+${fmt(valor)}`, { cor: 0x5dffb0, escala: 1.1 });
+    this.removerFragmento(f);
+  }
+
+  private removerFragmento(f: Fragmento): void {
+    f.c.destroy({ children: true });
+    this.fragmentos = this.fragmentos.filter((x) => x !== f);
+  }
+
+  private atualizarAurora(dt: number): void {
+    const v = this.auroraVis;
+    const u = this.aurora.u;
+    u.uTime = (u.uTime as number) + dt * (this.reduzido() ? 0.4 : 1);
+    u.uAlpha = v.alpha;
+    (u.uCorA as Float32Array).set(v.a);
+    (u.uCorB as Float32Array).set(v.b);
+    this.aurora.mesh.visible = v.alpha > 0.005 && !this.modoHorizonte;
+    this.itens.desligados = this.jogo.temBuff('tempestade');
+
+    if (!this.fragmentos.length) return;
+    const limite = this.app.screen.height - this.gaveta - 40;
+    for (const f of [...this.fragmentos]) {
+      if (f.espera > 0) {
+        f.espera -= dt;
+        continue;
+      }
+      f.c.visible = true;
+      f.vida -= dt;
+      if (f.vida <= 0) {
+        this.removerFragmento(f);
+        continue;
+      }
+      f.y = Math.min(limite, f.y + f.vel * dt);
+      f.fase += dt;
+      const x = f.x + Math.sin(f.fase * 1.6) * 14;
+      f.c.position.set(x, f.y);
+      f.c.rotation = Math.sin(f.fase * 2) * 0.25;
+      const pulso = 1 + Math.sin(f.fase * 6) * 0.08;
+      f.c.scale.set(pulso);
+      f.c.alpha = Math.min(1, f.vida / 0.6, (8.5 - f.vida) * 3 + 0.2);
+    }
   }
 
   // ---------- Efeitos ----------
@@ -306,7 +577,7 @@ export class Palco {
     this.planetaAtual = indice;
     this.planeta.definir(def);
     const v = def.visual;
-    this.fundo.definirCor([hexParaNum(def.corDestaque), hexParaNum(v.atmosfera), hexParaNum(v.cores[2]), hexParaNum(def.corDestaque)]);
+    this.fundo.definirCor([hexParaNum(def.corDestaque), hexParaNum(v.atmosfera), hexParaNum(v.cores[2]), hexParaNum(def.corDestaque)], hexParaNum(def.corFundo));
   }
 
   private transicaoPlaneta(indice: number): void {
@@ -659,6 +930,8 @@ export class Palco {
   animarColapso(rapido: boolean): Promise<void> {
     this.animando = true;
     this.limparMeteoros();
+    this.constelacao.limpar();
+    this.limparAurora();
     sons.abafar(true);
     sons.tocar('colapso');
     const furoMundo = new Point(this.rachadura.x, this.rachadura.y);
@@ -745,6 +1018,8 @@ export class Palco {
     this.mundo.visible = false;
     this.limparOvnis();
     this.limparMeteoros();
+    this.constelacao.limpar();
+    this.limparAurora();
     this.itens.limpar();
     this.resetarSuporte();
     this.fundo.brilho = 0.45;
@@ -806,6 +1081,9 @@ export class Palco {
     this.animando = true;
     this.limparOvnis();
     this.limparMeteoros();
+    this.constelacao.limpar();
+    this.limparAurora();
+    this.jogo.cancelarAurora();
     sons.tocar('colapso');
     const trincas = new Graphics();
     this.suporte.addChild(trincas);
@@ -947,6 +1225,7 @@ export class Palco {
   private update(dt: number): void {
     this.t += dt;
     const t = this.t;
+    this.fundo.nebulosasVivas.reduzido = this.reduzido();
     this.fundo.update(dt, t);
     this.planeta.update(t);
     if (!this.modoHorizonte && !this.itensVoando) this.itens.update(dt, t);
@@ -955,6 +1234,8 @@ export class Palco {
     this.numeros.update(dt);
     this.atualizarOvnis(dt);
     this.atualizarMeteoros(dt);
+    this.constelacao.update(dt);
+    this.atualizarAurora(dt);
     this.atualizarSegurar(dt);
     this.buraco.u.uTime = (this.buraco.u.uTime as number) + dt * this.velocidadeBuraco;
 
@@ -986,6 +1267,9 @@ export class Palco {
   recarregar(): void {
     this.limparOvnis();
     this.limparMeteoros();
+    this.constelacao.limpar();
+    this.limparAurora();
+    this.jogo.cancelarAurora();
     if (this.jogo.estado.noHorizonte) {
       this.entrarHorizonte(false);
     } else {

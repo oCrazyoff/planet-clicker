@@ -54,8 +54,8 @@
         progTier: proxTier ? (qtd - tierAnterior) / (proxTier - tierAnterior) : 1,
       };
     });
-    const ups = upgradesDisponiveis(e).map((u) => ({ u, pode: u.custo <= e.energia }));
-    return { itens, ups, energia: e.energia, todos: e.upgrades.length >= UPGRADES.length, lote: nivel(e, 'compraLote') > 0 };
+    const ups = upgradesDisponiveis(e).map((u) => ({ u, pode: jogo.custoUpgrade(u) <= e.energia }));
+    return { itens, ups, promo: jogo.temBuff('desconto'), energia: e.energia, todos: e.upgrades.length >= UPGRADES.length, lote: nivel(e, 'compraLote') > 0 };
   });
 
   let dica = $state<{ x: number; y: number; titulo: string; texto: string; extra?: string; cor?: string } | null>(null);
@@ -75,7 +75,7 @@
       ...posDica(ev),
       titulo: u.nome,
       texto: u.descricao,
-      extra: `${fmt(u.custo)} de energia`,
+      extra: `${fmt(jogo.custoUpgrade(u))} de energia`,
       cor: COR_CATEGORIA[u.categoria],
     };
   }
@@ -269,7 +269,7 @@
       </div>
       {#if sel}
         <div class="info-sel">
-          <b>{sel.nome}</b> · {sel.descricao} · <span class="num">{fmt(sel.custo)}</span> <Icone n="power-lightning" cor="var(--destaque)" />
+          <b>{sel.nome}</b> · {sel.descricao} · <span class="num" class:promo={v.promo}>{fmt(jogo.custoUpgrade(sel))}</span> <Icone n="power-lightning" cor="var(--destaque)" />
           <span class="toque">toque de novo para comprar</span>
         </div>
       {/if}
@@ -321,7 +321,7 @@
           </div>
           <div class="preco">
             {#if ui.qtd !== 1 && it.visto}<span class="n num">×{it.n}</span>{/if}
-            <span class="num valor"><Icone n="power-lightning" /> {fmt(it.custo)}</span>
+            <span class="num valor" class:promo={v.promo}><Icone n="power-lightning" /> {fmt(it.custo)}</span>
             {#if it.visto && !it.podeComprar}
               <span class="falta num">faltam {fmt(it.custo - v.energia)}</span>
             {:else if it.visto}
@@ -658,6 +658,11 @@
     align-items: flex-end;
     font-size: 13px;
     flex-shrink: 0;
+  }
+  /* Desconto celeste da aurora: preço em verde */
+  .promo {
+    color: var(--verde) !important;
+    text-shadow: 0 0 8px rgba(93, 255, 176, 0.45);
   }
   .preco .valor {
     font-weight: 800;

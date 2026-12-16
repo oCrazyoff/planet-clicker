@@ -15,6 +15,37 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.0',
+    data: '2026-12-16',
+    resumo: 'Constelações aparecem no céu! Ligue as estrelas e ganhe prêmios.',
+    itens: [
+      { tipo: 'novo', texto: 'Evento constelação: de vez em quando um desenho de estrelas aparece no fundo. Toque ou arraste o dedo de estrela em estrela para ligar tudo antes que ela suma' },
+      { tipo: 'novo', texto: 'Completar a constelação dá prêmio igual ao do OVNI: energia, produção turbinada ou cliques turbinados' },
+      { tipo: 'novo', texto: '9 constelações diferentes, cada uma com seu nome, na cor do planeta' },
+      { tipo: 'melhoria', texto: 'Constelações completas aparecem nas Estatísticas' },
+    ],
+  },
+  {
+    versao: '2.3.0',
+    data: '2026-12-16',
+    resumo: 'O espaço ficou mais bonito: nebulosas aparecem e somem no fundo da tela.',
+    itens: [
+      { tipo: 'novo', texto: 'Nebulosas de vários tamanhos surgem aos poucos no fundo, às vezes mais de uma ao mesmo tempo' },
+      { tipo: 'melhoria', texto: 'As nebulosas usam as cores de cada planeta e do fundo, então cada planeta tem o seu céu' },
+    ],
+  },
+  {
+    versao: '2.2.0',
+    data: '2026-12-16',
+    resumo: 'Chegou a aurora boreal! Absorva a energia dela e torça: verde é sorte, vermelha é azar.',
+    itens: [
+      { tipo: 'novo', texto: 'Evento aurora boreal (a partir do planeta 2): escolha absorver ou ignorar' },
+      { tipo: 'novo', texto: 'Aurora verde: produção ×2, clique ×5, cristais de luz para tocar ou 20% de desconto na loja' },
+      { tipo: 'novo', texto: 'Aurora vermelha: tempestade solar (satélites e foguetes param), interferência (cliques pela metade) ou sobrecarga (perde um pouco de energia)' },
+      { tipo: 'melhoria', texto: 'Auroras absorvidas aparecem nas Estatísticas' },
+    ],
+  },
+  {
     versao: '2.1.1',
     data: '2026-12-15',
     resumo: 'A loja do celular ficou mais fácil de abrir, fechar e ajustar.',

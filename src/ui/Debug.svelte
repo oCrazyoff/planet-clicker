@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { EFEITOS_AURORA } from '../data/aurora';
   import { jogo, salvarAgora } from '../app';
   import { ui, toast } from './ui.svelte';
   import { fmt } from '../core/formatar';
@@ -103,10 +104,20 @@
     ui.modal = null;
   }
 
+  function aurora() {
+    ui.modal = null;
+    setTimeout(() => jogo.iniciarAurora(), 100);
+  }
+
   function chuva() {
     ui.modal = null;
     // espera o modal fechar para a chuva não ser cancelada
     setTimeout(() => jogo.iniciarChuva(), 100);
+  }
+
+  function constelacao() {
+    ui.modal = null;
+    setTimeout(() => jogo.iniciarConstelacao(), 100);
   }
 
   function desligar() {
@@ -182,6 +193,14 @@
     <button class="btn" onclick={() => ovni(false)}><Icone n="ufo" /> OVNI</button>
     <button class="btn" onclick={() => ovni(true)}><Icone n="ufo" /> Frota</button>
     <button class="btn" onclick={chuva}><Icone n="meteor-impact" /> Chuva de meteoros</button>
+    <button class="btn" onclick={constelacao}><Icone n="star-formation" /> Constelação</button>
+    <button class="btn" onclick={aurora}><Icone n="sparkles" /> Aurora boreal</button>
+    <select class="btn" bind:value={jogo.auroraForcada} title="Resultado da aurora ao absorver">
+      <option value={null}>Aurora: sorteio</option>
+      {#each EFEITOS_AURORA as ef (ef.id)}
+        <option value={ef.id}>{ef.bom ? 'Boa' : 'Ruim'}: {ef.nome}</option>
+      {/each}
+    </select>
   </div>
 </section>
 
