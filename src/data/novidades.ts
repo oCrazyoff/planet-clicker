@@ -15,13 +15,21 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
-    versao: '2.4.5',
+    versao: '2.4.6',
     data: '2026-12-16',
     resumo: 'A constelação ficou fácil de achar, no computador e no celular.',
     itens: [
       { tipo: 'melhoria', texto: 'A constelação aparece nos cantos livres do céu, longe do planeta e dos itens, usando a tela toda (até onde ficava a loja)' },
       { tipo: 'melhoria', texto: 'No celular ela aparece maior e as estrelas ficaram mais fáceis de tocar' },
       { tipo: 'correcao', texto: 'A constelação não fica mais escondida atrás do planeta e dos itens' },
+    ],
+  },
+  {
+    versao: '2.4.5',
+    data: '2026-12-16',
+    resumo: 'O aviso de planeta novo ficou fácil de ler.',
+    itens: [
+      { tipo: 'correcao', texto: 'O nome do planeta novo e a frase de chegada aparecem num cartão escuro, sem se misturar com o planeta e os itens em volta' },
     ],
   },
   {
