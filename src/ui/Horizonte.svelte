@@ -411,8 +411,10 @@
     transition: transform 0.15s ease, border-color 0.3s, box-shadow 0.3s;
     z-index: 3;
   }
-  .no:hover {
-    transform: scale(1.12);
+  @media (hover: hover) {
+    .no:hover {
+      transform: scale(1.12);
+    }
   }
   .no.entrada {
     animation: nascer 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
