@@ -10,6 +10,7 @@ import { Numeros } from './numeros';
 import { ItensCena } from './itensCena';
 import { desenharMeteoro, desenharOvni } from './desenhos';
 import { Constelacao } from './constelacao';
+import { EtAtirador, type AlvoEt } from './et';
 import { FRAG_AURORA, FRAG_BURACO } from './shaders';
 import { criarMeshShader, hexParaNum, rand, texturaBrilho } from './util';
 import { EFEITO_AURORA_POR_ID, QTD_FRAGMENTOS, type EfeitoAurora } from '../data/aurora';
@@ -108,6 +109,10 @@ export class Palco {
   private camadaFragmentos = new Container();
   private fragmentos: Fragmento[] = [];
   private ovnis: Ovni[] = [];
+  /** ET do Raio Trator: derruba os OVNIs com a pistolinha. */
+  private et!: EtAtirador<Ovni>;
+  /** A última leva de OVNIs é uma onda (frota)? */
+  private ondaOvni = false;
   private camadaMeteoros = new Container();
   private meteoros: Meteoro[] = [];
   private chuva = { total: 0, atingidos: 0, timerCanhao: 0 };
@@ -193,6 +198,10 @@ export class Palco {
     this.aurora.mesh.blendMode = 'add';
     this.aurora.mesh.eventMode = 'none';
 
+    this.et = new EtAtirador<Ovni>(this.particulasTela, (o) => {
+      if (this.ovnis.includes(o)) this.capturarOvni(o);
+    });
+
     this.app.stage.addChild(
       this.fundo.container,
       this.aurora.mesh,
@@ -201,6 +210,7 @@ export class Palco {
       // por cima do planeta e dos itens, para nunca ficar escondida
       this.constelacao.container,
       this.camadaOvni,
+      this.et.container,
       this.camadaMeteoros,
       this.camadaFragmentos,
       this.particulasTela.container,
@@ -659,6 +669,7 @@ export class Palco {
     sons.tocar('ovni');
     const H = this.app.screen.height;
     const qtd = frota ? 6 : 1;
+    this.ondaOvni = frota;
     for (let i = 0; i < qtd; i++) {
       const c = desenharOvni();
       const pequeno = frota;
@@ -720,13 +731,25 @@ export class Palco {
       if (Math.random() < dt * 25) {
         this.particulasTela.emitir(o.c.x, o.c.y + 8, { qtd: 1, cor: [0xffe066, 0x5dffb0], velocidade: [10, 40], vida: [0.4, 0.8], tamanho: [1.5, 3], brilho: true });
       }
-      // Raio Trator: captura sozinho logo depois de aparecer
-      if (o.t > 1.2 && nivel(this.jogo.estado, 'raioTrator') > 0) {
-        this.capturarOvni(o);
-        continue;
-      }
       o.c.luzes.forEach((l, i) => (l.alpha = Math.sin(o.t * 10 + i) > 0 ? 1 : 0.2));
     }
+    this.atualizarEt(dt);
+  }
+
+  /** Raio Trator: o ET sobe no planeta e derruba os OVNIs a tiros (duas pistolas na onda). */
+  private atualizarEt(dt: number): void {
+    const temEt = nivel(this.jogo.estado, 'raioTrator') > 0 && !this.modoHorizonte;
+    const { x0, x1 } = this.areaVisivel;
+    const alvos: AlvoEt<Ovni>[] = [];
+    if (temEt) {
+      for (const o of this.ovnis) {
+        if (o.t < 0 || o.c.x < x0 + 20 || o.c.x > x1 - 20) continue;
+        alvos.push({ x: o.c.x, y: o.c.y, ref: o });
+      }
+    }
+    const R = this.escala * 100;
+    const tam = Math.min(1.7, Math.max(1.2, this.escala * 1.5));
+    this.et.update(dt, temEt && this.ovnis.length > 0, this.ondaOvni, alvos, { x: this.centro.x, y: this.centro.y - R * 0.97 }, tam);
   }
 
   // ---------- Chuva de meteoros ----------
@@ -1075,6 +1098,7 @@ export class Palco {
   }
 
   private limparOvnis(): void {
+    this.et.limpar();
     for (const o of this.ovnis) o.c.destroy({ children: true });
     if (this.ovnis.length) this.jogo.ovniTerminou();
     this.ovnis = [];

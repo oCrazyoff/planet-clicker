@@ -15,6 +15,41 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.7.1',
+    data: '2026-12-16',
+    resumo: 'No celular a constelação agora aparece num cartão no meio da tela.',
+    itens: [
+      { tipo: 'melhoria', texto: 'No celular a constelação sempre aparece grande, num cartão escuro no meio da tela, fácil de achar e de ligar' },
+    ],
+  },
+  {
+    versao: '2.7.0',
+    data: '2026-12-16',
+    resumo: 'Quem tem o Raio Trator ganhou um ajudante: um ET que derruba os OVNIs a tiros.',
+    itens: [
+      { tipo: 'novo', texto: 'Depois de comprar o Raio Trator no Horizonte, um ET sobe no planeta quando chegam OVNIs e atira neles com uma pistolinha de raio' },
+      { tipo: 'novo', texto: 'Na onda de OVNIs o ET pega duas pistolas e atira bem mais rápido, alternando as mãos' },
+    ],
+  },
+  {
+    versao: '2.6.1',
+    data: '2026-12-16',
+    resumo: 'A mensagem do Núcleo Galáctico agora explica que, para zerar o jogo, falta completar todas as conquistas.',
+    itens: [
+      { tipo: 'correcao', texto: 'Ao chegar no último planeta, a mensagem dizia que o jogo tinha terminado e virado infinito. Agora ela avisa que o jogo só termina com todas as conquistas e mostra quantas você já tem' },
+    ],
+  },
+  {
+    versao: '2.6.0',
+    data: '2026-12-16',
+    resumo: 'Agora dá para ver todas as atualizações do jogo nas Opções.',
+    itens: [
+      { tipo: 'novo', texto: 'Histórico de atualizações nas Opções: lista todas as versões, da mais nova para a mais antiga, com a data e o que cada uma trouxe' },
+      { tipo: 'melhoria', texto: 'Toque numa versão do histórico para abrir ou fechar a lista de novidades dela' },
+      { tipo: 'correcao', texto: 'Abrir as Opções não trava mais por um instante' },
+    ],
+  },
+  {
     versao: '2.5.2',
     data: '2026-12-16',
     resumo: 'O Gerente de Upgrades ficou mais rápido: no nível máximo compra vários upgrades de uma vez.',

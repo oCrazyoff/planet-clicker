@@ -280,3 +280,79 @@ export function desenharMeteoro(): Container & { fogo: Sprite; rocha: Graphics; 
   c.addChild(g);
   return c;
 }
+
+/** Braço do ET com a pistolinha de raio (aponta para +x a partir do ombro). */
+export type BracoEt = Container & { pistola: Container; clarao: Sprite };
+
+function desenharBracoEt(): BracoEt {
+  const c = new Container() as BracoEt;
+  const g = new Graphics();
+  g.roundRect(-1.5, -2.2, 12, 4.4, 2.2).fill(0x6fdc5a).stroke(CONTORNO);
+  c.addChild(g);
+  c.pistola = new Container();
+  const p = new Graphics();
+  // pistolinha de raio: cabo, corpo, anéis e ponta brilhando
+  p.roundRect(9, -0.5, 4, 6, 1.5).fill(0x5b6478).stroke(CONTORNO);
+  p.roundRect(8, -4.5, 13, 6, 2.5).fill(0xc3cad8).stroke(CONTORNO);
+  p.rect(12, -4.5, 1.6, 6).fill(0x8f5bff);
+  p.rect(15, -4.5, 1.6, 6).fill(0x8f5bff);
+  p.roundRect(20, -3.2, 4, 3.4, 1).fill(0x5b6478).stroke(CONTORNO);
+  p.circle(24.5, -1.5, 1.6).fill(0x5dffb0);
+  c.pistola.addChild(p);
+  c.addChild(c.pistola);
+  // mão por cima do cabo
+  c.addChild(new Graphics().circle(10.5, 0, 2.8).fill(0x6fdc5a).stroke(CONTORNO));
+  c.clarao = brilho(0x5dffb0, 0.55, 0);
+  c.clarao.position.set(25, -1.5);
+  c.addChild(c.clarao);
+  return c;
+}
+
+/**
+ * ET atirador (Raio Trator): de frente, pés na origem.
+ * `bracoDir` sempre segura uma pistola; `bracoEsq` só ganha a segunda na onda de OVNIs.
+ */
+export function desenharEt(): Container & { corpo: Container; bracoDir: BracoEt; bracoEsq: BracoEt; antenas: Graphics[] } {
+  const c = new Container() as Container & { corpo: Container; bracoDir: BracoEt; bracoEsq: BracoEt; antenas: Graphics[] };
+  c.corpo = new Container();
+  c.addChild(c.corpo);
+  const verde = 0x6fdc5a;
+  const g = new Graphics();
+  // pernas
+  g.roundRect(-5.5, -9, 4, 9, 2).fill(0x4fb83f).stroke(CONTORNO);
+  g.roundRect(1.5, -9, 4, 9, 2).fill(0x4fb83f).stroke(CONTORNO);
+  g.ellipse(-4, 0, 3.6, 1.8).fill(0x2f62d1).stroke(CONTORNO);
+  g.ellipse(4, 0, 3.6, 1.8).fill(0x2f62d1).stroke(CONTORNO);
+  // corpo com macacão espacial
+  g.ellipse(0, -14, 7.5, 8).fill(0x8f5bff).stroke(CONTORNO);
+  g.ellipse(0, -13, 3.6, 4.6).fill(0xb48cff);
+  g.circle(0, -15, 1.4).fill(0xffe066);
+  // pescoço e cabeça grande
+  g.rect(-2, -23, 4, 3).fill(verde);
+  g.ellipse(0, -32, 12.5, 10.5).fill(verde).stroke(CONTORNO);
+  g.ellipse(-4, -37, 5, 2.2).fill({ color: 0xffffff, alpha: 0.25 });
+  // olhos amendoados
+  g.ellipse(-4.4, -31, 3.3, 4.6).fill(0x141a33);
+  g.ellipse(4.4, -31, 3.3, 4.6).fill(0x141a33);
+  g.circle(-3.6, -33, 1.1).fill(0xffffff);
+  g.circle(5.2, -33, 1.1).fill(0xffffff);
+  // boquinha
+  g.moveTo(-1.6, -25.4).quadraticCurveTo(0, -24.2, 1.6, -25.4).stroke({ width: 1, color: 0x141a33 });
+  c.corpo.addChild(g);
+  // antenas com bolinhas brilhando
+  c.antenas = [-4.5, 4.5].map((x, i) => {
+    const a = new Graphics();
+    a.moveTo(0, 0).lineTo(i ? 3 : -3, -9).stroke({ width: 1.4, color: 0x141a33 });
+    a.circle(i ? 3 : -3, -10, 2.2).fill(0xffe066).stroke({ width: 1, color: 0x141a33 });
+    a.position.set(x, -41);
+    c.corpo.addChild(a);
+    return a;
+  });
+  // um braço de cada lado do corpo
+  c.bracoEsq = desenharBracoEt();
+  c.bracoEsq.position.set(-6.5, -17);
+  c.bracoDir = desenharBracoEt();
+  c.bracoDir.position.set(6.5, -17);
+  c.corpo.addChild(c.bracoEsq, c.bracoDir);
+  return c;
+}
