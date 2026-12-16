@@ -777,6 +777,11 @@ export class Palco {
     return this.gaveta;
   }
 
+  /** Há uma constelação no céu agora (a interface some para liberar a tela). */
+  constelacaoNaTela(): boolean {
+    return this.constelacao.ativa;
+  }
+
   /** Meteoros que ainda vão cair ou estão caindo (para o aviso na tela). */
   meteorosRestantes(): number {
     return this.meteoros.length;

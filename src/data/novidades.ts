@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.3',
+    data: '2026-12-16',
+    resumo: 'Durante os eventos a tela fica limpa para você pegar tudo.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Na chuva de meteoros, na constelação e na escolha da aurora, a energia, a loja e os botões somem por um tempo, liberando a tela inteira' },
+      { tipo: 'correcao', texto: 'Meteoros não ficam mais escondidos atrás do painel do planeta ou da loja, sem dar para tocar neles' },
+    ],
+  },
+  {
     versao: '2.4.2',
     data: '2026-12-16',
     resumo: 'As nebulosas grandes ficaram nítidas, sem aquele borrado.',
