@@ -1,6 +1,6 @@
 import type { QtdCompra } from '../core/jogo';
 
-export type Modal = null | 'conquistas' | 'estatisticas' | 'opcoes' | 'colapso' | 'offline' | 'final' | 'mapa' | 'debug' | 'agentes' | 'novidades';
+export type Modal = null | 'conquistas' | 'estatisticas' | 'opcoes' | 'colapso' | 'offline' | 'final' | 'mapa' | 'debug' | 'agentes' | 'novidades' | 'historico';
 
 export interface Toast {
   id: number;

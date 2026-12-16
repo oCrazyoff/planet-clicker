@@ -20,6 +20,7 @@
   import Agentes from './Agentes.svelte';
   import Zerou from './Zerou.svelte';
   import Novidades from './Novidades.svelte';
+  import Historico from './Historico.svelte';
   import { NOVIDADES, VERSAO_ATUAL, novidadesDesde } from '../data/novidades';
   import { nivel } from '../core/estado';
   import Icone from './Icone.svelte';
@@ -349,6 +350,8 @@
   <Modal titulo="Agentes Cósmicos" icone="robot-grab" largura="620px" aoFechar={() => (ui.modal = null)}><Agentes /></Modal>
 {:else if ui.modal === 'novidades'}
   <Modal titulo="Novidades" icone="scroll-unfurled" largura="480px" aoFechar={fecharNovidades}><Novidades lista={listaNovidades} aoFechar={fecharNovidades} /></Modal>
+{:else if ui.modal === 'historico'}
+  <Modal titulo="Histórico de atualizações" icone="scroll-unfurled" largura="480px" aoFechar={() => (ui.modal = 'opcoes')}><Historico aoVoltar={() => (ui.modal = 'opcoes')} /></Modal>
 {:else if ui.modal === 'debug'}
   <Modal titulo="Modo debug" icone="bug-net" largura="640px" aoFechar={() => (ui.modal = null)}><Debug /></Modal>
 {:else if ui.modal === 'colapso'}
@@ -392,8 +395,12 @@
 {:else if ui.modal === 'final'}
   <Modal titulo="Núcleo Galáctico" icone="star-formation" largura="460px" aoFechar={() => (ui.modal = null)}>
     <div class="confirmar">
-      <p>Você chegou ao centro da galáxia. Daqui não há mais planetas, só números cada vez maiores.</p>
-      <p>Obrigado por jogar! A partir de agora o jogo é infinito: continue colapsando, completando a árvore e caçando conquistas.</p>
+      <p>Você chegou ao centro da galáxia. Daqui não há mais planetas, mas o jogo ainda não acabou!</p>
+      {#if jogo.estado.conquistas.length < CONQUISTAS.length}
+        <p>Para zerar o Planet Clicker, complete <b>todas as conquistas</b>. Você já tem <b>{jogo.estado.conquistas.length} de {CONQUISTAS.length}</b>: continue colapsando e completando a árvore para chegar lá.</p>
+      {:else}
+        <p>E você já tem todas as conquistas. Parabéns!</p>
+      {/if}
       <div class="botoes"><button class="btn primario" onclick={() => (ui.modal = null)}>Continuar jogando</button></div>
     </div>
   </Modal>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { jogo, palco, aplicarOpcoes, salvarAgora, apagarTudo } from '../app';
   import { ui, toast } from './ui.svelte';
   import { exportarSave, importarSave } from '../core/save';
@@ -34,8 +35,11 @@
     o.musica = musica;
     o.notacao = notacao;
     o.reduzirAnimacoes = reduzir;
-    aplicarOpcoes();
-    ui.t++;
+    // untrack: ler ui.t aqui faria o efeito rodar de novo sem parar
+    untrack(() => {
+      aplicarOpcoes();
+      ui.t++;
+    });
   });
 
 
@@ -99,7 +103,7 @@
   <h3>Versão</h3>
   <div class="linha-versao">
     <span>Você está na <b class="num">v{VERSAO_ATUAL}</b> <span class="dica">({NOVIDADES[0].data.split('-').reverse().join('/')})</span></span>
-    <button class="btn" onclick={() => (ui.modal = 'novidades')}><Icone n="scroll-unfurled" /> Ver novidades</button>
+    <button class="btn" onclick={() => (ui.modal = 'historico')}><Icone n="scroll-unfurled" /> Histórico de atualizações</button>
   </div>
 </div>
 
