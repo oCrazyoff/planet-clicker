@@ -15,6 +15,14 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.5.1',
+    data: '2026-12-16',
+    resumo: 'A gaveta da loja no celular voltou a deslizar ao abrir e fechar.',
+    itens: [
+      { tipo: 'correcao', texto: 'A gaveta da loja no celular tinha perdido a animação de abrir e fechar; agora ela desliza de novo' },
+    ],
+  },
+  {
     versao: '2.5.0',
     data: '2026-12-16',
     resumo: 'Os Agentes Cósmicos e o Gerente guardam energia para a viagem ao próximo planeta.',

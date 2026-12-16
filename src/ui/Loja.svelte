@@ -706,7 +706,14 @@
       bottom: 8px;
       width: auto;
       height: 44%;
-      transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    /* a interface (App) troca o transition de todas as partes para sumir nos eventos;
+       aqui a gaveta soma a animação de abrir/fechar a isso, nos dois estados */
+    :global(.interface) > .loja {
+      transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, visibility 0s linear 0s;
+    }
+    :global(.interface.escondida) > .loja {
+      transition: height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease, visibility 0s linear 0.3s;
     }
     .loja.fechada {
       height: 70px;
