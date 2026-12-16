@@ -10,9 +10,20 @@ import { rand } from './util';
  * somadas ao fundo (blend add) e com borda que some no transparente: ficam parecendo gás, não imagem.
  */
 
-const N = 160; // resolução de cada textura (a ampliação deixa tudo macio)
 const VARIACOES = 6;
-const LINHAS_POR_QUADRO = 10;
+/** Tempo máximo (ms) gasto gerando textura por quadro: o jogo continua liso enquanto elas ficam prontas. */
+const ORCAMENTO_MS = 3;
+
+/**
+ * Resolução das texturas conforme a tela. Antes era fixa em 160 px e uma nebulosa grande chegava a ser
+ * ampliada 12x (ficava borrada). Agora a maior nebulosa amplia ~3-4x no máximo, com oitavas extras de
+ * ruído para os filamentos continuarem finos. Telas pequenas usam menos, para poupar memória.
+ */
+export function resolucaoNebulosa(pixelsDaTela: number): number {
+  if (pixelsDaTela >= 1500) return 512;
+  if (pixelsDaTela >= 900) return 384;
+  return 256;
+}
 
 // ---------- Ruído ----------
 
@@ -65,21 +76,30 @@ interface Variacao {
 
 class Gerador {
   private y = 0;
-  private corpo = new ImageData(N, N);
-  private nucleo = new ImageData(N, N);
+  private corpo: ImageData;
+  private nucleo: ImageData;
+  /** mais resolução = mais oitavas de detalhe (senão os pixels extras só mostrariam o mesmo borrão) */
+  private oit: number;
   private s = Math.floor(Math.random() * 100000);
   // forma: alongamento e direção, para não ficarem todas redondas
   private esticar = rand(1, 1.9);
   private ang = rand(0, Math.PI);
   private freq = rand(1.4, 2.2);
 
-  /** Gera algumas linhas; devolve a variação pronta quando termina. */
-  passo(linhas: number): Variacao | null {
-    const { s, freq } = this;
+  constructor(private readonly N: number) {
+    this.corpo = new ImageData(N, N);
+    this.nucleo = new ImageData(N, N);
+    this.oit = N >= 448 ? 7 : N >= 320 ? 6 : 5;
+  }
+
+  /** Gera linhas até gastar o orçamento de tempo; devolve a variação pronta quando termina. */
+  passo(orcamentoMs: number): Variacao | null {
+    const { s, freq, N, oit } = this;
     const ca = Math.cos(this.ang);
     const sa = Math.sin(this.ang);
-    const fim = Math.min(N, this.y + linhas);
-    for (let py = this.y; py < fim; py++) {
+    const ini = performance.now();
+    let py = this.y;
+    for (; py < N && (py === this.y || performance.now() - ini < orcamentoMs); py++) {
       for (let px = 0; px < N; px++) {
         const ux = (px + 0.5) / N * 2 - 1;
         const uy = (py + 0.5) / N * 2 - 1;
@@ -90,14 +110,14 @@ class Gerador {
         const qy = fbm(x + 5.2, y + 1.3, s, 4);
         const wx = x + 2.6 * qx;
         const wy = y + 2.6 * qy;
-        const d = fbm(wx, wy, s + 7);
+        const d = fbm(wx, wy, s + 7, oit);
         // contorno irregular: raio elíptico + ruído
         const rx = (ux * ca + uy * sa) / this.esticar;
         const ry = -ux * sa + uy * ca;
         const r = Math.hypot(rx, ry) * 1.25 + (qx - 0.5) * 0.9;
         const borda = suave(1, 0.15, r) * suave(1, 0.82, Math.hypot(ux, uy));
         // faixas de poeira escura (ruído "ridged")
-        const rid = 1 - Math.abs(2 * fbm(wx * 1.7 + 3, wy * 1.7, s + 31, 4) - 1);
+        const rid = 1 - Math.abs(2 * fbm(wx * 1.7 + 3, wy * 1.7, s + 31, oit - 1) - 1);
         const poeira = 1 - 0.6 * suave(0.72, 0.95, rid);
         const corpo = Math.min(1, Math.pow(d, 1.7) * 2.2 * borda * poeira);
         // núcleo: partes mais densas + filamentos finos e brilhantes
@@ -112,7 +132,7 @@ class Gerador {
         this.nucleo.data[i + 3] = a2;
       }
     }
-    this.y = fim;
+    this.y = py;
     if (this.y < N) return null;
     return { corpo: paraTextura(this.corpo), nucleo: paraTextura(this.nucleo) };
   }
@@ -120,7 +140,8 @@ class Gerador {
 
 function paraTextura(img: ImageData): Texture {
   const c = document.createElement('canvas');
-  c.width = c.height = N;
+  c.width = img.width;
+  c.height = img.height;
   c.getContext('2d')!.putImageData(img, 0, 0);
   return Texture.from(c);
 }
@@ -164,7 +185,8 @@ function avivar(c: number): number {
 export class Nebulosas {
   readonly container = new Container();
   private variacoes: Variacao[] = [];
-  private gerador: Gerador | null = new Gerador();
+  private gerador: Gerador | null = null;
+  private res = 256;
   private vivas: Nebulosa[] = [];
   private cores: number[] = [0x6ec8ff, 0x4fd1ff, 0x9a7bff];
   private proxima = 0.6;
@@ -182,6 +204,15 @@ export class Nebulosas {
   redimensionar(l: number, a: number): void {
     this.largura = l;
     this.altura = a;
+    // a resolução das texturas sai do tamanho real da tela (pixels físicos, como o renderizador desenha)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const res = resolucaoNebulosa(Math.max(l, a) * dpr);
+    if (res > this.res || (!this.gerador && !this.variacoes.length)) {
+      // tela cresceu (ou primeira vez): refaz as variações na resolução nova; as vivas seguem até sumir
+      this.res = res;
+      this.variacoes = [];
+      this.gerador = new Gerador(res);
+    }
   }
 
   private colorir(n: Nebulosa): void {
@@ -211,10 +242,12 @@ export class Nebulosas {
     }
     // núcleo levemente deslocado e girado: as camadas não ficam "carimbadas" uma sobre a outra
     nucleo.rotation = rand(-0.25, 0.25);
-    nucleo.position.set(rand(-6, 6), rand(-6, 6));
+    const desloc = v.corpo.width * 0.04;
+    nucleo.position.set(rand(-desloc, desloc), rand(-desloc, desloc));
     const maior = Math.max(this.largura, this.altura);
     const tam = rand(0.35, 1.05) * maior;
-    c.scale.set((tam / N) * (Math.random() < 0.5 ? -1 : 1), tam / N);
+    const n0 = v.corpo.width;
+    c.scale.set((tam / n0) * (Math.random() < 0.5 ? -1 : 1), tam / n0);
     c.rotation = rand(0, Math.PI * 2);
     c.alpha = 0;
 
@@ -252,10 +285,10 @@ export class Nebulosas {
   update(dt: number, t: number, warp: number): void {
     // gera as variações aos poucos, sem travar o quadro
     if (this.gerador) {
-      const pronta = this.gerador.passo(LINHAS_POR_QUADRO);
+      const pronta = this.gerador.passo(this.reduzido ? ORCAMENTO_MS / 2 : ORCAMENTO_MS);
       if (pronta) {
         this.variacoes.push(pronta);
-        this.gerador = this.variacoes.length < VARIACOES ? new Gerador() : null;
+        this.gerador = this.variacoes.length < VARIACOES ? new Gerador(this.res) : null;
       }
     }
 

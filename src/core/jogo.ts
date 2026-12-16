@@ -250,6 +250,17 @@ export class Jogo {
     return proximoPlaneta(this.estado);
   }
 
+  /**
+   * Energia que os agentes e o gerente deixam guardada: com o próximo planeta descoberto,
+   * eles só gastam o que passar do preço da viagem, para o jogador conseguir viajar.
+   */
+  reservaPlaneta(): number {
+    const e = this.estado;
+    if (e.noHorizonte) return 0;
+    const prox = proximoPlaneta(e);
+    return prox.situacao === 'disponivel' ? prox.custo : 0;
+  }
+
   /** Compra a viagem para o próximo planeta. */
   viajar(): boolean {
     const e = this.estado;
@@ -679,13 +690,15 @@ export class Jogo {
     const e = this.estado;
     // cada agente compra até 10 do seu item por vez, dentro do orçamento configurado
     const agentes = nivel(e, 'agentes');
+    // com um planeta descoberto, guardam o preço da viagem e só gastam o que sobrar
+    const livre = () => Math.max(0, e.energia - this.reservaPlaneta());
     for (let i = 0; i < agentes && i < ITENS.length; i++) {
       const item = ITENS[i];
       const cfg = e.agentes[item.id];
       if (!cfg?.ativo) continue;
       const tenho = e.itens[item.id];
       const limite = cfg.meta > 0 ? Math.max(0, cfg.meta - tenho) : 10;
-      const orcamento = e.energia * cfg.gasto;
+      const orcamento = livre() * cfg.gasto;
       let n = 0;
       while (n < Math.min(10, limite) && custoItem(item, tenho, n + 1, this.desconto()) <= orcamento) n++;
       if (n > 0) this.comprarItem(item.id, n, true);
@@ -696,7 +709,7 @@ export class Jogo {
       e.gerente.espera = Math.max(0, e.gerente.espera - passou);
       if (e.gerente.espera <= 0) {
         const u = upgradesDisponiveis(e)[0];
-        if (u && this.custoUpgrade(u) <= e.energia * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
+        if (u && this.custoUpgrade(u) <= livre() * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
           e.gerente.espera = ESPERA_GERENTE[lvGerente];
         }
       }

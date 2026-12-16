@@ -117,6 +117,25 @@ export class ItensCena {
     this.cena.addChild(this.dysonFeixe);
   }
 
+  /**
+   * Áreas ocupadas pela cena (coordenadas do mundo): o círculo de tudo que orbita o planeta
+   * e, se houver, a estrela da Dyson com o feixe dela. Usado para achar um céu livre.
+   */
+  ocupado(): { x: number; y: number; r: number }[] {
+    let r = 195; // luvas, drones, martelos, foguetes e brocas
+    for (const s of this.satelites) r = Math.max(r, s.a + 24);
+    for (const c of this.canhoes) r = Math.max(r, Math.hypot(c.x, c.y) + 30);
+    if (this.estacao) r = Math.max(r, 310);
+    const zonas = [{ x: 0, y: 0, r }];
+    if (this.dyson) {
+      const { x, y } = this.posDyson;
+      zonas.push({ x, y, r: 75 });
+      // o feixe da estrela até o planeta
+      for (const k of [0.3, 0.55, 0.8]) zonas.push({ x: x * k, y: y * k, r: 45 });
+    }
+    return zonas;
+  }
+
   private adicionar(obj: Container, z: number): void {
     obj.zIndex = z;
     this.cena.addChild(obj);

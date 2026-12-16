@@ -15,6 +15,77 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.5.1',
+    data: '2026-12-16',
+    resumo: 'A gaveta da loja no celular voltou a deslizar ao abrir e fechar.',
+    itens: [
+      { tipo: 'correcao', texto: 'A gaveta da loja no celular tinha perdido a animação de abrir e fechar; agora ela desliza de novo' },
+    ],
+  },
+  {
+    versao: '2.5.0',
+    data: '2026-12-16',
+    resumo: 'Os Agentes Cósmicos e o Gerente guardam energia para a viagem ao próximo planeta.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Quando um planeta novo é descoberto, os agentes e o gerente deixam guardado o preço da viagem e só gastam o que passar disso. Assim dá para comprar o planeta sem precisar desligar ninguém' },
+      { tipo: 'melhoria', texto: 'O menu dos Agentes mostra quanta energia está sendo guardada e para qual planeta' },
+    ],
+  },
+  {
+    versao: '2.4.6',
+    data: '2026-12-16',
+    resumo: 'A constelação ficou fácil de achar, no computador e no celular.',
+    itens: [
+      { tipo: 'melhoria', texto: 'A constelação aparece nos cantos livres do céu, longe do planeta e dos itens, usando a tela toda (até onde ficava a loja)' },
+      { tipo: 'melhoria', texto: 'No celular ela aparece maior e as estrelas ficaram mais fáceis de tocar' },
+      { tipo: 'correcao', texto: 'A constelação não fica mais escondida atrás do planeta e dos itens' },
+    ],
+  },
+  {
+    versao: '2.4.5',
+    data: '2026-12-16',
+    resumo: 'O aviso de planeta novo ficou fácil de ler.',
+    itens: [
+      { tipo: 'correcao', texto: 'O nome do planeta novo e a frase de chegada aparecem num cartão escuro, sem se misturar com o planeta e os itens em volta' },
+    ],
+  },
+  {
+    versao: '2.4.4',
+    data: '2026-12-16',
+    resumo: 'Os botões do Horizonte não ficam mais escuros depois de tocar no celular.',
+    itens: [
+      { tipo: 'correcao', texto: 'No celular, o botão de comprar melhorias do Horizonte ficava escuro depois do toque, como se não desse para comprar. Agora ele continua roxo enquanto você tiver Matéria Escura' },
+      { tipo: 'correcao', texto: 'Os outros botões coloridos e as bolinhas da árvore também não ficam mais presos no efeito de "passar o mouse" depois do toque' },
+    ],
+  },
+  {
+    versao: '2.4.3',
+    data: '2026-12-16',
+    resumo: 'Durante os eventos a tela fica limpa para você pegar tudo.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Na chuva de meteoros, na constelação e na escolha da aurora, a energia, a loja e os botões somem por um tempo, liberando a tela inteira' },
+      { tipo: 'correcao', texto: 'Meteoros não ficam mais escondidos atrás do painel do planeta ou da loja, sem dar para tocar neles' },
+    ],
+  },
+  {
+    versao: '2.4.2',
+    data: '2026-12-16',
+    resumo: 'As nebulosas grandes ficaram nítidas, sem aquele borrado.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Nebulosas com muito mais detalhe: os filamentos de gás continuam finos e bonitos mesmo quando ela ocupa a tela toda' },
+      { tipo: 'melhoria', texto: 'A qualidade se ajusta ao tamanho da tela e as nebulosas são preparadas aos poucos, sem travar o jogo no celular' },
+    ],
+  },
+  {
+    versao: '2.4.1',
+    data: '2026-12-16',
+    resumo: 'A gaveta da loja no celular ficou mais simples de abrir e fechar.',
+    itens: [
+      { tipo: 'melhoria', texto: 'A alça da gaveta voltou a ser a barrinha discreta, sem ficar grudada nos botões de Itens e Upgrades' },
+      { tipo: 'melhoria', texto: 'Arrastar a alça agora só abre (para cima) ou fecha (para baixo) a gaveta, sem ela parar no meio do caminho' },
+    ],
+  },
+  {
     versao: '2.4.0',
     data: '2026-12-16',
     resumo: 'Constelações aparecem no céu! Ligue as estrelas e ganhe prêmios.',

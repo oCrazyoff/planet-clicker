@@ -2,7 +2,7 @@
   import { jogo } from '../app';
   import { ui } from './ui.svelte';
   import { nivel } from '../core/estado';
-  import { fmtTempo, fmtInteiro } from '../core/formatar';
+  import { fmt, fmtTempo, fmtInteiro } from '../core/formatar';
   import { ITENS } from '../data/itens';
   import { ESPERA_GERENTE } from '../data/prestigio';
   import Arte from './Arte.svelte';
@@ -20,7 +20,10 @@
     const e = jogo.estado;
     const contratados = nivel(e, 'agentes');
     const lvGerente = nivel(e, 'gerente');
+    const reserva = jogo.reservaPlaneta();
     return {
+      reserva,
+      planetaReserva: reserva > 0 ? jogo.proximoPlaneta().def?.nome : '',
       agentes: ITENS.map((item, i) => ({ item, cfg: e.agentes[item.id], livre: i < contratados, qtd: e.itens[item.id] })),
       contratados,
       lvGerente,
@@ -47,6 +50,13 @@
   Agentes Cósmicos compram itens sozinhos. Cada um cuida de um item; ligue, desligue e diga até onde ele pode gastar.
   Contrate mais no Horizonte (ramo <b>Facilitadores</b>).
 </p>
+
+{#if v.reserva > 0 && (v.contratados > 0 || v.lvGerente > 0)}
+  <p class="reserva">
+    <Icone n="p-viajar" cor="#ffd166" />
+    <span>Guardando <b>{fmt(v.reserva)}</b> de energia para a viagem a <b>{v.planetaReserva}</b>. Eles só gastam o que passar disso.</span>
+  </p>
+{/if}
 
 <div class="topo">
   <h3>Agentes <span class="num">{v.contratados}/10</span></h3>
@@ -139,6 +149,22 @@
     color: var(--texto-suave);
     line-height: 1.45;
     margin-bottom: 12px;
+  }
+  .reserva {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--texto-suave);
+    background: rgba(255, 209, 102, 0.1);
+    border: 1px solid rgba(255, 209, 102, 0.35);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+  .reserva b {
+    color: #ffd166;
   }
   .topo {
     display: flex;
