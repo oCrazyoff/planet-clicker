@@ -91,9 +91,13 @@ button:disabled {
   transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: var(--borda-forte);
+/* Só em aparelhos com mouse: no celular o :hover "gruda" depois do toque.
+   background-color (e não background) para não apagar o degradê dos botões coloridos. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.09);
+    border-color: var(--borda-forte);
+  }
 }
 
 .btn:active:not(:disabled) {

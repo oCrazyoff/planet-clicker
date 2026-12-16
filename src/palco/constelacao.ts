@@ -1,7 +1,8 @@
 /**
  * Evento da constelação: um desenho de estrelas aparece num canto livre da tela (longe do planeta
  * e dos itens) e o jogador liga as estrelas (tocando ou arrastando o dedo de uma para a outra).
- * Quando não há canto livre (celular), ela aparece grande no meio, sobre um painel escuro.
+ * A interface some enquanto ela está no céu, então a tela toda vale. Se mesmo assim não houver
+ * canto livre (tela muito pequena), ela aparece no meio, sobre um painel escuro.
  */
 import { Container, Graphics, Sprite, Text, type FederatedPointerEvent } from 'pixi.js';
 import { rand, texturaBrilho, texturaPonto } from './util';
@@ -110,7 +111,7 @@ interface Ligacao {
 }
 
 export interface ContextoConstelacao {
-  /** Retângulo livre da tela (sem HUD e sem loja). */
+  /** Retângulo da tela onde ela pode aparecer (a interface some enquanto ela está no céu). */
   area(): { x0: number; x1: number; y0: number; y1: number };
   planeta(): { x: number; y: number; r: number };
   /** Círculos ocupados pelo planeta, pelos itens em órbita e pela estrela da Dyson (px de tela). */
@@ -240,11 +241,11 @@ export class Constelacao {
 
   /**
    * Escolhe onde desenhar. Primeiro procura um canto livre (sem planeta, itens ou estrela da Dyson
-   * por baixo), preferindo os mais longe do planeta; se não houver, desenha grande no meio da área,
-   * por cima de tudo, com um painel escuro atrás (é o caso do celular).
+   * por baixo), preferindo os mais longe do planeta; se não houver, desenha no meio da área,
+   * por cima de tudo, com um painel escuro atrás.
    */
   private escolherLugar(molde: Molde): Lugar | null {
-    return this.ctx.mobile() ? this.lugarCentral(molde) : (this.lugarNoCanto(molde) ?? this.lugarCentral(molde));
+    return this.lugarNoCanto(molde) ?? this.lugarCentral(molde);
   }
 
   private medidas(molde: Molde, lado: number): { l: number; a: number } {
@@ -258,7 +259,8 @@ export class Constelacao {
     const W = ar.x1 - ar.x0;
     const margem = 22;
     for (let tamanho = 1; tamanho >= 0.6; tamanho -= 0.08) {
-      const lado = Math.min(Math.max(W * 0.3, 150), 230) * tamanho;
+      // no celular o desenho ocupa boa parte da largura, para as estrelas ficarem fáceis de tocar
+      const lado = (this.ctx.mobile() ? Math.min(W * 0.62, 260) : Math.min(Math.max(W * 0.3, 150), 230)) * tamanho;
       const { l, a } = this.medidas(molde, lado);
       const bons: (Lugar & { d: number })[] = [];
       for (let tent = 0; tent < 160; tent++) {

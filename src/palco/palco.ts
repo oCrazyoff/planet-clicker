@@ -153,10 +153,10 @@ export class Palco {
     this.veu.eventMode = 'none';
 
     this.constelacao = new Constelacao({
-      // os botões redondos ficam na esquerda e, no computador, as notícias e a dica ficam embaixo
+      // durante a constelação a interface inteira some (HUD, loja, botões), então vale a tela toda
       area: () => {
-        const mobile = this.app.screen.width < BREAK_MOBILE;
-        return { ...this.areaVisivel, x0: this.areaVisivel.x0 + 64, y1: this.baseVisivel - (mobile ? 0 : 90) };
+        const { width: W, height: H } = this.app.screen;
+        return { x0: 12, x1: W - 12, y0: 30, y1: H - 16 };
       },
       planeta: () => ({ ...this.centro, r: this.escala * 100 }),
       ocupado: () =>
@@ -779,6 +779,11 @@ export class Palco {
   /** Altura da gaveta da loja no celular (0 no computador). */
   alturaGaveta(): number {
     return this.gaveta;
+  }
+
+  /** Há uma constelação no céu agora (a interface some para liberar a tela). */
+  constelacaoNaTela(): boolean {
+    return this.constelacao.ativa;
   }
 
   /** Meteoros que ainda vão cair ou estão caindo (para o aviso na tela). */

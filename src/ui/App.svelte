@@ -64,6 +64,8 @@
       meteoros: pronto && ui.chuva ? palco.meteorosRestantes() : 0,
       gaveta: pronto ? palco.alturaGaveta() : 0,
       auroraK: Math.max(0, Math.min(1, jogo.auroraRestante / TEMPO_ESCOLHA_AURORA)),
+      // durante um evento (chuva, constelação, escolha da aurora) a interface some e libera a tela
+      evento: ui.chuva || ui.aurora || (pronto && palco.constelacaoNaTela()),
     };
   });
 
@@ -252,6 +254,7 @@
   {#if v.noHorizonte}
     <Horizonte aoRenascer={renascer} />
   {:else}
+    <div class="interface" class:escondida={v.evento} inert={v.evento}>
     <Hud />
     <Loja />
     <Noticias />
@@ -276,6 +279,7 @@
         <Icone n="click" /> Clique no planeta!
       </div>
     {/if}
+    </div>
 
     {#if ui.previa}
       <Horizonte previa aoFechar={() => (ui.previa = false)} />
@@ -402,6 +406,19 @@
   .palco {
     position: fixed;
     inset: 0;
+  }
+  /* só agrupa a interface: cada parte continua posicionada por conta própria */
+  .interface {
+    display: contents;
+  }
+  .interface > :global(*) {
+    transition: opacity 0.3s ease, visibility 0s linear 0s;
+  }
+  .interface.escondida > :global(*) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
   }
   .menu {
     position: absolute;

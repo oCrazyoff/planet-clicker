@@ -15,13 +15,31 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
-    versao: '2.4.3',
+    versao: '2.4.5',
     data: '2026-12-16',
     resumo: 'A constelação ficou fácil de achar, no computador e no celular.',
     itens: [
-      { tipo: 'melhoria', texto: 'No computador a constelação aparece nos cantos livres do céu, longe do planeta e dos itens' },
-      { tipo: 'melhoria', texto: 'No celular ela aparece grande, no meio da tela, num painel escuro, e as estrelas são mais fáceis de tocar' },
+      { tipo: 'melhoria', texto: 'A constelação aparece nos cantos livres do céu, longe do planeta e dos itens, usando a tela toda (até onde ficava a loja)' },
+      { tipo: 'melhoria', texto: 'No celular ela aparece maior e as estrelas ficaram mais fáceis de tocar' },
       { tipo: 'correcao', texto: 'A constelação não fica mais escondida atrás do planeta e dos itens' },
+    ],
+  },
+  {
+    versao: '2.4.4',
+    data: '2026-12-16',
+    resumo: 'Os botões do Horizonte não ficam mais escuros depois de tocar no celular.',
+    itens: [
+      { tipo: 'correcao', texto: 'No celular, o botão de comprar melhorias do Horizonte ficava escuro depois do toque, como se não desse para comprar. Agora ele continua roxo enquanto você tiver Matéria Escura' },
+      { tipo: 'correcao', texto: 'Os outros botões coloridos e as bolinhas da árvore também não ficam mais presos no efeito de "passar o mouse" depois do toque' },
+    ],
+  },
+  {
+    versao: '2.4.3',
+    data: '2026-12-16',
+    resumo: 'Durante os eventos a tela fica limpa para você pegar tudo.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Na chuva de meteoros, na constelação e na escolha da aurora, a energia, a loja e os botões somem por um tempo, liberando a tela inteira' },
+      { tipo: 'correcao', texto: 'Meteoros não ficam mais escondidos atrás do painel do planeta ou da loja, sem dar para tocar neles' },
     ],
   },
   {
