@@ -3,8 +3,11 @@ import { IDS_ITENS } from '../data/itens';
 
 export const VERSAO_SAVE = 1;
 
+/** desconto: multiplica os preços; tempestade: satélites e foguetes param; sobrecarga: a energia oscila. */
+export type TipoBuff = 'producao' | 'clique' | 'desconto' | 'tempestade' | 'sobrecarga';
+
 export interface Buff {
-  tipo: 'producao' | 'clique';
+  tipo: TipoBuff;
   mult: number;
   restante: number;
   total: number;
@@ -27,6 +30,8 @@ export interface Estatisticas {
   ovnis: number;
   /** Meteoros destruídos na vida toda. */
   meteoros: number;
+  /** Auroras boreais absorvidas na vida toda. */
+  auroras: number;
   tempoJogado: number;
   tempoRun: number;
   melhorColapso: number | null;
@@ -73,6 +78,8 @@ export interface Estado {
   proximoOvni: number;
   /** Segundos até a próxima chuva de meteoros (a partir do planeta 2). */
   proximaChuva: number;
+  /** Segundos até a próxima aurora boreal (a partir do planeta 2). */
+  proximaAurora: number;
   finalVisto: boolean;
   opcoes: Opcoes;
   agentes: Record<ItemId, ConfigAgente>;
@@ -117,6 +124,7 @@ export function criarEstadoInicial(): Estado {
       criticosVida: 0,
       ovnis: 0,
       meteoros: 0,
+      auroras: 0,
       tempoJogado: 0,
       tempoRun: 0,
       melhorColapso: null,
@@ -125,6 +133,7 @@ export function criarEstadoInicial(): Estado {
     buffs: [],
     proximoOvni: 90,
     proximaChuva: 150,
+    proximaAurora: 240,
     finalVisto: false,
     opcoes: {
       volume: 0.6,

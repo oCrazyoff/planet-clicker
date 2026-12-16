@@ -15,6 +15,17 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.2.0',
+    data: '2026-12-16',
+    resumo: 'Chegou a aurora boreal! Absorva a energia dela e torça: verde é sorte, vermelha é azar.',
+    itens: [
+      { tipo: 'novo', texto: 'Evento aurora boreal (a partir do planeta 2): escolha absorver ou ignorar' },
+      { tipo: 'novo', texto: 'Aurora verde: produção ×2, clique ×5, cristais de luz para tocar ou 20% de desconto na loja' },
+      { tipo: 'novo', texto: 'Aurora vermelha: tempestade solar (satélites e foguetes param), interferência (cliques pela metade) ou sobrecarga (perde um pouco de energia)' },
+      { tipo: 'melhoria', texto: 'Auroras absorvidas aparecem nas Estatísticas' },
+    ],
+  },
+  {
     versao: '2.1.1',
     data: '2026-12-15',
     resumo: 'A loja do celular ficou mais fácil de abrir, fechar e ajustar.',

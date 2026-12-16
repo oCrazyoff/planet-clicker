@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Jogo, perdaMeteoro, qtdMeteoros } from '../src/core/jogo';
+import { Jogo, perdaMeteoro, perdaSobrecarga, qtdMeteoros } from '../src/core/jogo';
+import { CHANCE_AURORA_BOA, EFEITOS_AURORA, sortearEfeitoAurora, TEMPO_ESCOLHA_AURORA } from '../src/data/aurora';
 import { calcular, custoItem, ganhoColapso, maxCompravel, multPlaneta } from '../src/core/economia';
 import { criarEstadoInicial } from '../src/core/estado';
 import { ITEM_POR_ID, ITENS } from '../src/data/itens';
@@ -266,6 +267,118 @@ describe('chuva de meteoros', () => {
     j.chuvaTerminou(10, 0);
     expect(bonus).toBeGreaterThan(0);
     expect(e.energia).toBeGreaterThan(antes);
+  });
+});
+
+describe('aurora boreal', () => {
+  function jogoNoPlaneta2() {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.planeta = 2;
+    e.itens.drone = 10;
+    e.itens.satelite = 5;
+    e.itens.foguete = 2;
+    j.marcarSujo();
+    e.energia = 1e6;
+    return j;
+  }
+
+  it('o sorteio é 70% bom e respeita a falta de satélites/foguetes', () => {
+    expect(sortearEfeitoAurora(CHANCE_AURORA_BOA - 0.01, 0.5).bom).toBe(true);
+    expect(sortearEfeitoAurora(CHANCE_AURORA_BOA + 0.01, 0.5).bom).toBe(false);
+    for (let k = 0; k < 1; k += 0.05) expect(sortearEfeitoAurora(0.9, k, true).id).not.toBe('tempestade');
+    const bons = EFEITOS_AURORA.filter((e) => e.bom).map((e) => e.id);
+    const sorteados = new Set(Array.from({ length: 40 }, (_, i) => sortearEfeitoAurora(0, i / 40).id));
+    expect([...sorteados].sort()).toEqual([...bons].sort());
+  });
+
+  it('aparece a partir do planeta 2 e some sozinha se o jogador não escolher', () => {
+    const j = new Jogo(criarEstadoInicial());
+    let auroras = 0;
+    let fim = 0;
+    j.eventos.on('aurora', () => auroras++);
+    j.eventos.on('auroraFim', ({ ignorada }) => ignorada && fim++);
+    j.estado.proximaAurora = 1;
+    j.estado.proximaChuva = 999;
+    j.tick(2);
+    expect(auroras).toBe(0);
+    j.estado.planeta = 2;
+    j.tick(2);
+    expect(auroras).toBe(1);
+    expect(j.aurora).toBe('escolha');
+    j.tick(TEMPO_ESCOLHA_AURORA + 1);
+    expect(j.aurora).toBe(null);
+    expect(fim).toBe(1);
+  });
+
+  it('efeitos bons: produção ×2, clique ×5, desconto de 20%, fragmentos', () => {
+    const j = jogoNoPlaneta2();
+    const eps = j.epsAtual();
+    const clique = j.cliqueAtual();
+    const custo = j.custoCompra('drone', 1);
+    j.iniciarAurora();
+    j.absorverAurora('energia');
+    expect(j.epsAtual()).toBeCloseTo(eps * 2);
+    expect(j.estado.stats.auroras).toBe(1);
+
+    const j2 = jogoNoPlaneta2();
+    j2.iniciarAurora();
+    j2.absorverAurora('clique');
+    expect(j2.cliqueAtual()).toBeCloseTo(clique * 5);
+
+    const j3 = jogoNoPlaneta2();
+    j3.iniciarAurora();
+    j3.absorverAurora('desconto');
+    expect(j3.custoCompra('drone', 1)).toBeLessThanOrEqual(Math.ceil(custo * 0.8));
+    const u = UPGRADES[0];
+    expect(j3.custoUpgrade(u)).toBe(Math.ceil(u.custo * 0.8));
+
+    const j4 = jogoNoPlaneta2();
+    j4.iniciarAurora();
+    j4.absorverAurora('fragmentos');
+    const antes = j4.estado.energia;
+    const v = j4.coletarFragmento();
+    expect(v).toBeGreaterThan(0);
+    expect(j4.estado.energia).toBeCloseTo(antes + v);
+  });
+
+  it('efeitos ruins: tempestade para satélites e foguetes, interferência corta o clique, sobrecarga drena', () => {
+    const j = jogoNoPlaneta2();
+    const c = j.calc;
+    const eps = j.epsAtual();
+    const clique = j.cliqueAtual();
+    j.iniciarAurora();
+    j.absorverAurora('tempestade');
+    const semEles = eps - c.ganhoUnidade.satelite * 5 - c.ganhoUnidade.foguete * 2;
+    expect(j.epsAtual()).toBeCloseTo(semEles);
+
+    const j2 = jogoNoPlaneta2();
+    j2.iniciarAurora();
+    j2.absorverAurora('interferencia');
+    expect(j2.cliqueAtual()).toBeCloseTo(clique * 0.5);
+
+    const j3 = jogoNoPlaneta2();
+    let perdas = 0;
+    j3.eventos.on('auroraPulso', ({ perda }) => (perdas += perda));
+    j3.iniciarAurora();
+    j3.absorverAurora('sobrecarga');
+    for (let i = 0; i < 25; i++) j3.tick(1);
+    expect(perdas).toBeGreaterThan(0);
+    // no máximo ~10% da energia em toda a sobrecarga
+    expect(perdas).toBeLessThan(1e6 * 0.11);
+    expect(j3.aurora).toBe(null);
+    expect(j3.temBuff('sobrecarga')).toBe(false);
+  });
+
+  it('cada pulso leva 2% da energia, no máximo 10 s de produção', () => {
+    expect(perdaSobrecarga(1000, 100, 1)).toBeCloseTo(20);
+    expect(perdaSobrecarga(1e9, 100, 1)).toBe(1000);
+  });
+
+  it('não aparece junto com a chuva de meteoros', () => {
+    const j = jogoNoPlaneta2();
+    j.iniciarChuva();
+    expect(j.iniciarAurora()).toBe(false);
   });
 });
 
