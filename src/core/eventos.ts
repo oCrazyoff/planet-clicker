@@ -1,4 +1,5 @@
 import type { ItemId } from './tipos';
+import type { EfeitoAurora } from '../data/aurora';
 
 export interface ResultadoClique {
   valor: number;
@@ -28,6 +29,14 @@ export interface MapaEventos {
   meteoroAtingiu: { perda: number };
   /** Fim da chuva; `bonus` > 0 se o jogador defendeu todos. */
   chuvaFim: { total: number; atingidos: number; bonus: number; cancelada: boolean };
+  /** A aurora boreal apareceu: o jogador escolhe absorver ou ignorar. */
+  aurora: Record<string, never>;
+  /** A aurora foi absorvida: a cor mostra se o efeito é bom ou ruim. */
+  auroraResultado: { efeito: EfeitoAurora; bom: boolean; duracao: number };
+  /** Um pulso da sobrecarga levou energia. */
+  auroraPulso: { perda: number };
+  /** A aurora sumiu (ignorada, cancelada ou o efeito acabou). */
+  auroraFim: { ignorada: boolean };
   colapso: { ganho: number };
   renascer: Record<string, never>;
   compraNo: { id: string };
