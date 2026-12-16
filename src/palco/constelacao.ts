@@ -245,7 +245,9 @@ export class Constelacao {
    * por cima de tudo, com um painel escuro atrás.
    */
   private escolherLugar(molde: Molde): Lugar | null {
-    return this.lugarNoCanto(molde) ?? this.lugarCentral(molde);
+    // no celular é sempre um "modal" no meio da tela, grande e fácil de achar
+    if (this.ctx.mobile()) return this.lugarCentral(molde, true);
+    return this.lugarNoCanto(molde) ?? this.lugarCentral(molde, false);
   }
 
   private medidas(molde: Molde, lado: number): { l: number; a: number } {
@@ -292,14 +294,14 @@ export class Constelacao {
     return null;
   }
 
-  private lugarCentral(molde: Molde): Lugar | null {
+  private lugarCentral(molde: Molde, meioDaTela: boolean): Lugar | null {
     const ar = this.ctx.area();
     const pl = this.ctx.planeta();
-    // centrado no planeta e o maior possível dentro da área (com espaço para o rótulo em cima)
-    const cx = Math.max(ar.x0 + 60, Math.min(ar.x1 - 60, pl.x));
+    // no meio da tela (celular) ou centrado no planeta, o maior possível (com espaço para o rótulo)
+    const cx = meioDaTela ? (ar.x0 + ar.x1) / 2 : Math.max(ar.x0 + 60, Math.min(ar.x1 - 60, pl.x));
     const meiaL = Math.min(cx - ar.x0, ar.x1 - cx) - 30;
     // rótulo em cima (~36 px) e um respiro embaixo
-    const altLivre = ar.y1 - ar.y0 - 54;
+    const altLivre = Math.min(ar.y1 - ar.y0 - 54, meioDaTela ? 320 : Infinity);
     if (meiaL < 60 || altLivre < 80) return null;
     let lado = Math.min(300, meiaL * 2 * 0.95, molde.prop >= 1 ? meiaL * 2 : altLivre);
     let { l, a } = this.medidas(molde, lado);
@@ -323,13 +325,15 @@ export class Constelacao {
     const ar = this.ctx.area();
     const xs = this.estrelas.map((e) => e.x);
     const ys = this.estrelas.map((e) => e.y);
-    const x0 = Math.max(ar.x0 - 50, Math.min(...xs) - 30);
-    const x1 = Math.min(ar.x1 - 6, Math.max(...xs) + 30);
+    // largura mínima de um cartão, mesmo para desenhos altos e finos
+    const meio = this.centro.x;
+    const x0 = Math.max(ar.x0, Math.min(Math.min(...xs) - 30, meio - 140));
+    const x1 = Math.min(ar.x1, Math.max(Math.max(...xs) + 30, meio + 140));
     const y0 = Math.max(ar.y0 - 6, Math.min(...ys) - 50);
     const y1 = Math.min(ar.y1 + 4, Math.max(...ys) + 26);
     this.painel
       .roundRect(x0, y0, x1 - x0, y1 - y0, 22)
-      .fill({ color: 0x070a16, alpha: 0.72 })
+      .fill({ color: 0x070a16, alpha: 0.86 })
       .stroke({ width: 1.5, color: this.corLinha, alpha: 0.35 });
   }
 

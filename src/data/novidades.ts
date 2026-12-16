@@ -15,6 +15,14 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.7.1',
+    data: '2026-12-16',
+    resumo: 'No celular a constelação agora aparece num cartão no meio da tela.',
+    itens: [
+      { tipo: 'melhoria', texto: 'No celular a constelação sempre aparece grande, num cartão escuro no meio da tela, fácil de achar e de ligar' },
+    ],
+  },
+  {
     versao: '2.7.0',
     data: '2026-12-16',
     resumo: 'Quem tem o Raio Trator ganhou um ajudante: um ET que derruba os OVNIs a tiros.',
