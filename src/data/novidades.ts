@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.3.0',
+    data: '2026-12-16',
+    resumo: 'O espaço ficou mais bonito: nebulosas aparecem e somem no fundo da tela.',
+    itens: [
+      { tipo: 'novo', texto: 'Nebulosas de vários tamanhos surgem aos poucos no fundo, às vezes mais de uma ao mesmo tempo' },
+      { tipo: 'melhoria', texto: 'As nebulosas usam as cores de cada planeta e do fundo, então cada planeta tem o seu céu' },
+    ],
+  },
+  {
     versao: '2.2.0',
     data: '2026-12-16',
     resumo: 'Chegou a aurora boreal! Absorva a energia dela e torça: verde é sorte, vermelha é azar.',
