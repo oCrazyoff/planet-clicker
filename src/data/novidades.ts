@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.5.0',
+    data: '2026-12-16',
+    resumo: 'Os Agentes Cósmicos e o Gerente guardam energia para a viagem ao próximo planeta.',
+    itens: [
+      { tipo: 'melhoria', texto: 'Quando um planeta novo é descoberto, os agentes e o gerente deixam guardado o preço da viagem e só gastam o que passar disso. Assim dá para comprar o planeta sem precisar desligar ninguém' },
+      { tipo: 'melhoria', texto: 'O menu dos Agentes mostra quanta energia está sendo guardada e para qual planeta' },
+    ],
+  },
+  {
     versao: '2.4.5',
     data: '2026-12-16',
     resumo: 'O aviso de planeta novo ficou fácil de ler.',

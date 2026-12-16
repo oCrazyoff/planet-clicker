@@ -7,6 +7,7 @@ import { ITEM_POR_ID, ITENS } from '../src/data/itens';
 import { UPGRADES } from '../src/data/upgrades';
 import { desserializar, serializar } from '../src/core/save';
 import { fmt } from '../src/core/formatar';
+import { PLANETAS } from '../src/data/planetas';
 
 describe('dados', () => {
   it('tem 10 itens intercalando clique e passivo', () => {
@@ -141,6 +142,28 @@ describe('facilitadores', () => {
     e.agentes.luva.ativo = false;
     j.tick(1.01);
     expect(e.itens.luva).toBe(10);
+  });
+  it('com um planeta descoberto, agentes e gerente guardam o preço da viagem', () => {
+    const j = new Jogo(criarEstadoInicial());
+    const e = j.estado;
+    e.prestigio.agentes = 2;
+    e.prestigio.gerente = 3;
+    e.itens.luva = 50;
+    e.itens.drone = 50;
+    e.agentes.luva.gasto = 1;
+    e.agentes.drone.gasto = 1;
+    e.gerente.gasto = 1;
+    e.energiaRun = PLANETAS[1].energiaNecessaria; // descobre só o planeta 2
+    const custo = j.proximoPlaneta().custo;
+    expect(j.reservaPlaneta()).toBe(custo);
+    e.energia = custo + 5; // sobra quase nada além da viagem
+    j.tick(1.01);
+    expect(e.itens.luva).toBe(50);
+    expect(e.itens.drone).toBe(50);
+    expect(e.upgrades).toHaveLength(0);
+    expect(e.energia).toBeGreaterThanOrEqual(custo);
+    expect(j.viajar()).toBe(true);
+    expect(j.reservaPlaneta()).toBe(0); // planeta 3 ainda longe: voltam a gastar normal
   });
   it('gerente compra 1 upgrade e espera o intervalo do nível', () => {
     const j = new Jogo(criarEstadoInicial());
