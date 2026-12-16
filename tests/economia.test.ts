@@ -177,8 +177,7 @@ describe('facilitadores', () => {
     expect(e.gerente.espera).toBe(3600);
     j.tick(1.01);
     expect(e.upgrades).toHaveLength(1);
-    e.prestigio.gerente = 3;
-    e.gerente.espera = 0;
+    e.prestigio.gerente = 3; // subir para "assim que der" zera a espera que sobrou
     j.tick(1.01);
     j.tick(1.01);
     expect(e.upgrades).toHaveLength(3);

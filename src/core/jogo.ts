@@ -706,7 +706,8 @@ export class Jogo {
     // gerente: um upgrade a cada intervalo (ou assim que der, no nível máximo)
     const lvGerente = nivel(e, 'gerente');
     if (lvGerente > 0 && e.gerente.ativo) {
-      e.gerente.espera = Math.max(0, e.gerente.espera - passou);
+      // a espera nunca passa do intervalo do nível atual (subir de nível encurta na hora)
+      e.gerente.espera = Math.max(0, Math.min(e.gerente.espera, ESPERA_GERENTE[lvGerente]) - passou);
       if (e.gerente.espera <= 0) {
         const u = upgradesDisponiveis(e)[0];
         if (u && this.custoUpgrade(u) <= livre() * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
