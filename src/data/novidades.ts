@@ -15,6 +15,14 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.7.2',
+    data: '2026-12-16',
+    resumo: 'Os números dos cliques não cobrem mais a constelação.',
+    itens: [
+      { tipo: 'correcao', texto: 'Os números que voam ao clicar (ganho e crítico) agora passam por baixo do cartão da constelação, sem atrapalhar a ver as estrelas' },
+    ],
+  },
+  {
     versao: '2.7.1',
     data: '2026-12-16',
     resumo: 'No celular a constelação agora aparece num cartão no meio da tela.',

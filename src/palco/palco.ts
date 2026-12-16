@@ -86,6 +86,8 @@ export class Palco {
   private particulas = new Particulas(700);
   private particulasTela = new Particulas(300);
   private numeros = new Numeros();
+  /** Números dos cliques (ganho e crítico): ficam por baixo do cartão da constelação. */
+  private numerosClique = new Numeros();
   private camadaOvni = new Container();
   private itens!: ItensCena;
   private rachadura = new Graphics();
@@ -207,7 +209,8 @@ export class Palco {
       this.aurora.mesh,
       this.buraco.mesh,
       this.mundo,
-      // por cima do planeta e dos itens, para nunca ficar escondida
+      this.numerosClique.container,
+      // por cima do planeta, dos itens e dos números dos cliques, para nunca ficar escondida
       this.constelacao.container,
       this.camadaOvni,
       this.et.container,
@@ -363,10 +366,10 @@ export class Palco {
         brilho: true,
       });
       if (r.critico) {
-        this.numeros.mostrar(pos.x, pos.y - 10, `+${fmt(r.valor)}!`, { cor: 0xffc857, escala: 1.6, vida: 1.4 });
+        this.numerosClique.mostrar(pos.x, pos.y - 10, `+${fmt(r.valor)}!`, { cor: 0xffc857, escala: 1.6, vida: 1.4 });
         this.tremer(6);
       } else {
-        this.numeros.mostrar(pos.x, pos.y - 10, `+${fmt(r.valor)}`, { escala: r.auto ? 0.7 : 1, cor: r.auto ? 0xcfe3ff : 0xffffff });
+        this.numerosClique.mostrar(pos.x, pos.y - 10, `+${fmt(r.valor)}`, { escala: r.auto ? 0.7 : 1, cor: r.auto ? 0xcfe3ff : 0xffffff });
       }
       this.itens.aoClicar();
     });
@@ -1265,6 +1268,7 @@ export class Palco {
     this.particulas.update(dt);
     this.particulasTela.update(dt);
     this.numeros.update(dt);
+    this.numerosClique.update(dt);
     this.atualizarOvnis(dt);
     this.atualizarMeteoros(dt);
     this.constelacao.update(dt);
