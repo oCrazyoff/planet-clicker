@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.4',
+    data: '2026-12-16',
+    resumo: 'Os botões do Horizonte não ficam mais escuros depois de tocar no celular.',
+    itens: [
+      { tipo: 'correcao', texto: 'No celular, o botão de comprar melhorias do Horizonte ficava escuro depois do toque, como se não desse para comprar. Agora ele continua roxo enquanto você tiver Matéria Escura' },
+      { tipo: 'correcao', texto: 'Os outros botões coloridos e as bolinhas da árvore também não ficam mais presos no efeito de "passar o mouse" depois do toque' },
+    ],
+  },
+  {
     versao: '2.4.3',
     data: '2026-12-16',
     resumo: 'Durante os eventos a tela fica limpa para você pegar tudo.',
