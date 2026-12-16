@@ -21,7 +21,15 @@ import {
   upgradesDisponiveis,
   type Calculo,
 } from './economia';
-import type { ConquistaDef, ItemId, NoId } from './tipos';
+import type { ConquistaDef, ItemId, NoId, UpgradeDef } from './tipos';
+import type { TipoBuff } from './estado';
+import {
+  EFEITO_AURORA_POR_ID,
+  INTERVALO_SOBRECARGA,
+  TEMPO_ESCOLHA_AURORA,
+  sortearEfeitoAurora,
+  type EfeitoAurora,
+} from '../data/aurora';
 import { ITENS, ITEM_POR_ID } from '../data/itens';
 import { UPGRADE_POR_ID, UPGRADES } from '../data/upgrades';
 import { CONQUISTAS } from '../data/conquistas';
@@ -41,6 +49,11 @@ export function perdaMeteoro(energia: number, eps: number, clique: number): numb
   return Math.max(0, Math.min(energia * 0.03, Math.max(eps * 30, clique * 30)));
 }
 
+/** Energia que cada pulso da sobrecarga leva: 2% da guardada, no máximo 10 s de produção (ou 10 cliques). */
+export function perdaSobrecarga(energia: number, eps: number, clique: number): number {
+  return Math.max(0, Math.min(energia * 0.02, Math.max(eps * 10, clique * 10)));
+}
+
 export type QtdCompra = 1 | 10 | 100 | 'max';
 
 export class Jogo {
@@ -53,6 +66,14 @@ export class Jogo {
   chuvaAtiva = false;
   /** Constelação no céu (não é salvo). */
   constelacaoAtiva = false;
+  /** Aurora boreal: esperando a escolha do jogador, com o efeito ativo, ou nenhuma (não é salvo). */
+  aurora: null | 'escolha' | 'efeito' = null;
+  auroraEfeito: EfeitoAurora | null = null;
+  /** Segundos que faltam da fase atual da aurora. */
+  auroraRestante = 0;
+  private timerSobrecarga = 0;
+  /** Menu de debug: força o resultado da próxima aurora absorvida. */
+  auroraForcada: EfeitoAurora | null = null;
   /** Multiplica a passagem do tempo (menu de debug). */
   velocidade = 1;
 
@@ -83,14 +104,37 @@ export class Jogo {
     return nivel(this.estado, 'eco') > 0 && this.estado.stats.tempoRun < 600 ? 2 : 1;
   }
 
-  multBuff(tipo: 'producao' | 'clique'): number {
+  multBuff(tipo: TipoBuff): number {
     let m = 1;
     for (const b of this.estado.buffs) if (b.tipo === tipo) m *= b.mult;
     return m;
   }
 
+  temBuff(tipo: TipoBuff): boolean {
+    return this.estado.buffs.some((b) => b.tipo === tipo);
+  }
+
+  /** Produção dos itens, sem os satélites e foguetes durante a tempestade solar. */
+  private epsBase(): number {
+    const c = this.calc;
+    if (!this.temBuff('tempestade')) return c.eps;
+    const it = this.estado.itens;
+    return Math.max(0, c.eps - c.ganhoUnidade.satelite * it.satelite - c.ganhoUnidade.foguete * it.foguete);
+  }
+
   epsAtual(): number {
-    return this.calc.eps * this.multBuff('producao') * this.multEco();
+    return this.epsBase() * this.multBuff('producao') * this.multEco();
+  }
+
+  /** Multiplicador dos preços de itens (Engenharia + Desconto celeste). */
+  desconto(): number {
+    return this.calc.desconto * this.multBuff('desconto');
+  }
+
+  /** Preço de um upgrade agora (com o Desconto celeste). */
+  custoUpgrade(u: UpgradeDef): number {
+    const m = this.multBuff('desconto');
+    return m === 1 ? u.custo : Math.ceil(u.custo * m);
   }
 
   cliqueAtual(): number {
@@ -134,19 +178,19 @@ export class Jogo {
 
   qtdParaComprar(id: ItemId, qtd: QtdCompra | number): number {
     if (qtd !== 'max') return qtd;
-    return Math.max(1, maxCompravel(ITEM_POR_ID[id], this.estado.itens[id], this.estado.energia, this.calc.desconto));
+    return Math.max(1, maxCompravel(ITEM_POR_ID[id], this.estado.itens[id], this.estado.energia, this.desconto()));
   }
 
   custoCompra(id: ItemId, qtd: QtdCompra): number {
     const n = this.qtdParaComprar(id, qtd);
-    return custoItem(ITEM_POR_ID[id], this.estado.itens[id], n, this.calc.desconto);
+    return custoItem(ITEM_POR_ID[id], this.estado.itens[id], n, this.desconto());
   }
 
   comprarItem(id: ItemId, qtd: QtdCompra | number = 1, auto = false): boolean {
     const e = this.estado;
     if (e.noHorizonte) return false;
     const n = this.qtdParaComprar(id, qtd);
-    const custo = custoItem(ITEM_POR_ID[id], e.itens[id], n, this.calc.desconto);
+    const custo = custoItem(ITEM_POR_ID[id], e.itens[id], n, this.desconto());
     if (custo > e.energia) return false;
     e.energia -= custo;
     e.itens[id] += n;
@@ -161,7 +205,7 @@ export class Jogo {
     if (nivel(this.estado, 'compraLote') === 0) return 0;
     let n = 0;
     for (const u of [...upgradesDisponiveis(this.estado)].sort((a, b) => a.custo - b.custo)) {
-      if (u.custo > this.estado.energia) break;
+      if (this.custoUpgrade(u) > this.estado.energia) break;
       if (this.comprarUpgrade(u.id, n > 0)) n++;
     }
     return n;
@@ -171,8 +215,9 @@ export class Jogo {
     const e = this.estado;
     const u = UPGRADE_POR_ID[id];
     if (!u || e.noHorizonte || e.upgrades.includes(id)) return false;
-    if (!condicaoOk(e, u.desbloqueio) || e.energia < u.custo) return false;
-    e.energia -= u.custo;
+    const custo = this.custoUpgrade(u);
+    if (!condicaoOk(e, u.desbloqueio) || e.energia < custo) return false;
+    e.energia -= custo;
     e.upgrades.push(id);
     this.marcarSujo();
     this.eventos.emit('compraUpgrade', { id, auto });
@@ -351,6 +396,111 @@ export class Jogo {
     this.eventos.emit('chuvaFim', { total, atingidos, bonus, cancelada });
   }
 
+  // ---------- Aurora boreal (aposta: pode ser boa ou ruim) ----------
+
+  private agendarAurora(): void {
+    this.estado.proximaAurora = 240 + Math.random() * 180;
+  }
+
+  /** A aurora aparece no céu (também usado pelo menu de debug). */
+  iniciarAurora(): boolean {
+    if (this.aurora || this.chuvaAtiva || this.estado.noHorizonte) return false;
+    this.aurora = 'escolha';
+    this.auroraEfeito = null;
+    this.auroraRestante = TEMPO_ESCOLHA_AURORA;
+    this.agendarAurora();
+    this.eventos.emit('aurora', {});
+    return true;
+  }
+
+  /**
+   * O jogador absorveu a aurora: sorteia o efeito (70% bom) e aplica.
+   * `forcar` escolhe o efeito (menu de debug).
+   */
+  absorverAurora(forcar?: EfeitoAurora): EfeitoAurora | null {
+    if (this.aurora !== 'escolha') return null;
+    const e = this.estado;
+    const semTempestade = e.itens.satelite + e.itens.foguete === 0;
+    forcar ??= this.auroraForcada ?? undefined;
+    const def = forcar ? EFEITO_AURORA_POR_ID[forcar] : sortearEfeitoAurora(Math.random(), Math.random(), semTempestade);
+    const d = def.duracao;
+    const buff = (tipo: TipoBuff, mult: number) => e.buffs.push({ tipo, mult, restante: d, total: d });
+    switch (def.id) {
+      case 'energia':
+        buff('producao', 2);
+        break;
+      case 'clique':
+        buff('clique', 5);
+        break;
+      case 'desconto':
+        buff('desconto', 0.8);
+        break;
+      case 'tempestade':
+        buff('tempestade', 1);
+        break;
+      case 'interferencia':
+        buff('clique', 0.5);
+        break;
+      case 'sobrecarga':
+        buff('sobrecarga', 1);
+        this.timerSobrecarga = 0;
+        break;
+      case 'fragmentos':
+        break; // o palco solta os cristais
+    }
+    this.aurora = 'efeito';
+    this.auroraEfeito = def.id;
+    this.auroraRestante = d;
+    e.stats.auroras++;
+    this.eventos.emit('auroraResultado', { efeito: def.id, bom: def.bom, duracao: d });
+    return def.id;
+  }
+
+  /** O jogador deixou a aurora passar (ou o tempo de escolher acabou). */
+  ignorarAurora(): void {
+    if (this.aurora !== 'escolha') return;
+    this.aurora = null;
+    this.eventos.emit('auroraFim', { ignorada: true });
+  }
+
+  /** O palco não conseguiu mostrar a aurora (aba escondida, animação): some sem efeito. */
+  cancelarAurora(): void {
+    if (!this.aurora) return;
+    this.aurora = null;
+    this.auroraEfeito = null;
+    this.eventos.emit('auroraFim', { ignorada: true });
+  }
+
+  private terminarAurora(): void {
+    this.aurora = null;
+    this.auroraEfeito = null;
+    this.eventos.emit('auroraFim', { ignorada: false });
+  }
+
+  /** Valor de cada fragmento de luz: ~6 s de produção ou 5 cliques. */
+  valorFragmento(): number {
+    return Math.max(this.epsAtual() * 6, this.cliqueAtual() * 5, 10);
+  }
+
+  /** O jogador tocou num fragmento de luz. */
+  coletarFragmento(): number {
+    const valor = this.valorFragmento();
+    this.ganhar(valor);
+    return valor;
+  }
+
+  /** Energia que cada pulso da sobrecarga leva. */
+  perdaSobrecarga(): number {
+    return perdaSobrecarga(this.estado.energia, this.epsAtual(), this.cliqueAtual());
+  }
+
+  private pulsoSobrecarga(): void {
+    const e = this.estado;
+    const perda = Math.min(e.energia, this.perdaSobrecarga());
+    e.energia -= perda;
+    this.eventos.emit('auroraPulso', { perda });
+  }
+
   // ---------- Prestígio ----------
 
   ganhoColapso(): number {
@@ -390,6 +540,7 @@ export class Jogo {
     e.buffs = [];
     this.chuvaAtiva = false;
     this.constelacaoAtiva = false;
+    if (this.aurora) this.cancelarAurora();
     this.combo = 1;
     e.planeta = 1;
     this.planetaAvisado = 0;
@@ -425,6 +576,15 @@ export class Jogo {
     e.stats.tempoRun += dt;
 
     this.ganhar(this.epsAtual() * dt);
+
+    // sobrecarga da aurora: um pulso a cada poucos segundos
+    if (this.temBuff('sobrecarga')) {
+      this.timerSobrecarga += dt;
+      if (this.timerSobrecarga >= INTERVALO_SOBRECARGA) {
+        this.timerSobrecarga -= INTERVALO_SOBRECARGA;
+        this.pulsoSobrecarga();
+      }
+    }
 
     // buffs
     if (e.buffs.length) {
@@ -470,8 +630,17 @@ export class Jogo {
       }
     }
 
+    // aurora: tempo para escolher e duração do efeito
+    if (this.aurora) {
+      this.auroraRestante -= dt;
+      if (this.auroraRestante <= 0) {
+        if (this.aurora === 'escolha') this.ignorarAurora();
+        else this.terminarAurora();
+      }
+    }
+
     // OVNI
-    if (e.planeta >= 3 && !this.ovniAtivo && !this.constelacaoAtiva) {
+    if (e.planeta >= 3 && !this.ovniAtivo && !this.aurora && !this.constelacaoAtiva) {
       e.proximoOvni -= dt;
       if (e.proximoOvni <= 0) {
         this.ovniAtivo = true;
@@ -481,13 +650,19 @@ export class Jogo {
     }
 
     // Chuva de meteoros (planeta 2 em diante, nunca junto com o OVNI)
-    if (e.planeta >= 2 && !this.chuvaAtiva && !this.ovniAtivo && !this.constelacaoAtiva) {
+    if (e.planeta >= 2 && !this.chuvaAtiva && !this.ovniAtivo && !this.aurora && !this.constelacaoAtiva) {
       e.proximaChuva -= dt;
       if (e.proximaChuva <= 0) this.iniciarChuva();
     }
 
+    // Aurora boreal (planeta 2 em diante, sozinha no céu)
+    if (e.planeta >= 2 && !this.chuvaAtiva && !this.ovniAtivo && !this.aurora && !this.constelacaoAtiva) {
+      e.proximaAurora -= dt;
+      if (e.proximaAurora <= 0) this.iniciarAurora();
+    }
+
     // Constelação (desde o começo, nunca junto com o OVNI ou a chuva)
-    if (!this.constelacaoAtiva && !this.ovniAtivo && !this.chuvaAtiva) {
+    if (!this.constelacaoAtiva && !this.ovniAtivo && !this.chuvaAtiva && !this.aurora) {
       e.proximaConstelacao -= dt;
       if (e.proximaConstelacao <= 0) this.iniciarConstelacao();
     }
@@ -512,7 +687,7 @@ export class Jogo {
       const limite = cfg.meta > 0 ? Math.max(0, cfg.meta - tenho) : 10;
       const orcamento = e.energia * cfg.gasto;
       let n = 0;
-      while (n < Math.min(10, limite) && custoItem(item, tenho, n + 1, this.calc.desconto) <= orcamento) n++;
+      while (n < Math.min(10, limite) && custoItem(item, tenho, n + 1, this.desconto()) <= orcamento) n++;
       if (n > 0) this.comprarItem(item.id, n, true);
     }
     // gerente: um upgrade a cada intervalo (ou assim que der, no nível máximo)
@@ -521,7 +696,7 @@ export class Jogo {
       e.gerente.espera = Math.max(0, e.gerente.espera - passou);
       if (e.gerente.espera <= 0) {
         const u = upgradesDisponiveis(e)[0];
-        if (u && u.custo <= e.energia * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
+        if (u && this.custoUpgrade(u) <= e.energia * e.gerente.gasto && this.comprarUpgrade(u.id, true)) {
           e.gerente.espera = ESPERA_GERENTE[lvGerente];
         }
       }

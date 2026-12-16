@@ -100,6 +100,8 @@ export class ItensCena {
   private dysonFeixe = new Graphics();
   private dysonQtd = 0;
   posDyson = { x: -260, y: -180 };
+  /** Tempestade solar da aurora: satélites e foguetes ficam parados e apagados. */
+  desligados = false;
 
   private contadorCliques = 0;
   private qtd: Record<ItemId, number> = {
@@ -507,8 +509,10 @@ export class ItensCena {
 
     for (const m of this.martelos) m.aura.alpha = 0.35 + Math.sin(t * 4) * 0.15;
 
+    const cinza = this.desligados ? 0x6a6f80 : 0xffffff;
     for (const s of this.satelites) {
-      s.ang += s.vel * dt;
+      s.c.tint = cinza;
+      if (!this.desligados) s.ang += s.vel * dt;
       const ox = Math.cos(s.ang) * s.a;
       const oy = Math.sin(s.ang) * s.b;
       const x = ox * Math.cos(s.incl) - oy * Math.sin(s.incl);
@@ -519,9 +523,9 @@ export class ItensCena {
       s.c.zIndex = atras ? -3 : 8.5;
       s.c.scale.set(atras ? 0.75 : 1);
       s.c.alpha = atras ? 0.7 : 1;
-      s.c.luz.alpha = Math.sin(t * 5 + s.a) > 0.6 ? 1 : 0.15;
+      s.c.luz.alpha = this.desligados ? 0 : Math.sin(t * 5 + s.a) > 0.6 ? 1 : 0.15;
       s.proxFeixe -= dt;
-      if (s.proxFeixe <= 0 && !atras) {
+      if (s.proxFeixe <= 0 && !atras && !this.desligados) {
         s.proxFeixe = rand(4, 9);
         s.feixeT = 0.9;
       }
@@ -538,7 +542,11 @@ export class ItensCena {
       }
     }
 
-    for (const f of this.foguetes) this.atualizarFoguete(f, dt);
+    for (const f of this.foguetes) {
+      f.c.tint = cinza;
+      f.pad.tint = cinza;
+      this.atualizarFoguete(f, dt);
+    }
 
     if (this.estacao) {
       this.estacao.anel.rotation += dt * 0.25;
@@ -601,7 +609,7 @@ export class ItensCena {
         c.alpha = 1;
         c.scale.set(1);
         this.posicionarFoguete(f, 0);
-        if (f.t >= f.dur) {
+        if (f.t >= f.dur && !this.desligados) {
           f.estado = 'subindo';
           f.t = 0;
           f.dur = 2.4;

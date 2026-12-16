@@ -216,3 +216,48 @@ void main() {
   finalColor = res * uAlpha;
 }
 `;
+
+/**
+ * Aurora boreal: cortinas de luz que ondulam no céu, com raios verticais.
+ * uCorA = cor da base da cortina, uCorB = cor do topo. uAspecto = largura / altura da faixa.
+ */
+export const FRAG_AURORA = /* glsl */ `
+in vec2 vUV;
+out vec4 finalColor;
+
+uniform float uTime;
+uniform float uAlpha;
+uniform float uAspecto;
+uniform vec3 uCorA;
+uniform vec3 uCorB;
+
+${RUIDO}
+
+float cortina(vec2 uv, float off, float queda) {
+  float x = uv.x * uAspecto;
+  float linha = 0.62 + 0.12 * sin(x * 1.1 + uTime * 0.32 + off)
+              + 0.07 * sin(x * 2.9 - uTime * 0.21 + off * 2.0)
+              + 0.10 * (noise(vec3(x * 1.4, off, uTime * 0.12)) - 0.5);
+  float h = linha - uv.y; // > 0 acima da linha
+  float base = smoothstep(-0.035, 0.0, h);
+  float corpo = exp(-max(h, 0.0) * queda);
+  float raios = 0.35 + 0.65 * noise(vec3(x * 16.0, uTime * 0.5 + off, off));
+  raios *= 0.6 + 0.4 * noise(vec3(x * 3.0, uTime * 0.25, off + 5.0));
+  return base * corpo * raios;
+}
+
+void main() {
+  vec2 uv = vUV;
+  float a = cortina(uv, 0.0, 3.2);
+  float b = cortina(uv, 2.3, 5.0) * 0.7;
+  float c = cortina(uv, 4.7, 2.2) * 0.45;
+  float i = a + b + c;
+  // some nas bordas e no alto
+  i *= smoothstep(0.0, 0.12, uv.x) * smoothstep(1.0, 0.88, uv.x);
+  i *= smoothstep(0.0, 0.25, uv.y) * smoothstep(1.0, 0.85, uv.y);
+  float alto = clamp((0.75 - uv.y) * 1.6, 0.0, 1.0);
+  vec3 cor = mix(uCorA, uCorB, alto);
+  float k = clamp(i, 0.0, 1.2) * uAlpha;
+  finalColor = vec4(cor * k, k * 0.6);
+}
+`;

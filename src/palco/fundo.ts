@@ -1,4 +1,5 @@
 import { Container, Sprite, Texture } from 'pixi.js';
+import { Nebulosas } from './nebulosas';
 import { rand, texturaBrilho, texturaPonto } from './util';
 
 interface Estrela {
@@ -16,6 +17,8 @@ export class Fundo {
   readonly container = new Container();
   private nebulosas = new Container();
   private estrelasC = new Container();
+  /** Nebulosas que surgem e somem aos poucos. */
+  readonly nebulosasVivas = new Nebulosas();
   private estrelas: Estrela[] = [];
   private largura = 1;
   private altura = 1;
@@ -26,7 +29,7 @@ export class Fundo {
   brilho = 1;
 
   constructor() {
-    this.container.addChild(this.nebulosas, this.estrelasC);
+    this.container.addChild(this.nebulosas, this.nebulosasVivas.container, this.estrelasC);
     const tex = texturaPonto();
     for (let i = 0; i < 260; i++) {
       const camada = i < 150 ? 0 : i < 230 ? 1 : 2;
@@ -40,7 +43,8 @@ export class Fundo {
     }
   }
 
-  definirCor(cores: number[]): void {
+  definirCor(cores: number[], fundo?: number): void {
+    this.nebulosasVivas.definirCor(cores, fundo);
     this.nebulosas.removeChildren().forEach((c) => c.destroy());
     const tex: Texture = texturaBrilho(128);
     const posicoes = [
@@ -67,6 +71,7 @@ export class Fundo {
     const antigoA = this.altura;
     this.largura = l;
     this.altura = a;
+    this.nebulosasVivas.redimensionar(l, a);
     for (const e of this.estrelas) {
       if (antigoL <= 1) e.s.position.set(rand(0, l), rand(0, a));
       else e.s.position.set((e.s.x / antigoL) * l, (e.s.y / antigoA) * a);
@@ -79,6 +84,8 @@ export class Fundo {
 
   update(dt: number, t: number): void {
     const w = this.warp;
+    this.nebulosasVivas.update(dt, t, w);
+    this.nebulosasVivas.container.alpha = this.brilho;
     for (const e of this.estrelas) {
       const s = e.s;
       let vx = -VEL_CAMADA[e.camada] * e.vel * (1 + w * 60);

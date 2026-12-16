@@ -35,6 +35,8 @@ export const ui = $state({
   gavetaAberta: true,
   /** Chuva de meteoros acontecendo (borda vermelha de alerta). */
   chuva: false,
+  /** Aurora boreal esperando o jogador decidir se absorve. */
+  aurora: false,
 });
 
 let proximoId = 1;
