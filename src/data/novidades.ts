@@ -15,6 +15,14 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.6.1',
+    data: '2026-12-16',
+    resumo: 'A mensagem do Núcleo Galáctico agora explica que, para zerar o jogo, falta completar todas as conquistas.',
+    itens: [
+      { tipo: 'correcao', texto: 'Ao chegar no último planeta, a mensagem dizia que o jogo tinha terminado e virado infinito. Agora ela avisa que o jogo só termina com todas as conquistas e mostra quantas você já tem' },
+    ],
+  },
+  {
     versao: '2.6.0',
     data: '2026-12-16',
     resumo: 'Agora dá para ver todas as atualizações do jogo nas Opções.',

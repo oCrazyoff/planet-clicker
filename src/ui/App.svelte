@@ -395,8 +395,12 @@
 {:else if ui.modal === 'final'}
   <Modal titulo="Núcleo Galáctico" icone="star-formation" largura="460px" aoFechar={() => (ui.modal = null)}>
     <div class="confirmar">
-      <p>Você chegou ao centro da galáxia. Daqui não há mais planetas, só números cada vez maiores.</p>
-      <p>Obrigado por jogar! A partir de agora o jogo é infinito: continue colapsando, completando a árvore e caçando conquistas.</p>
+      <p>Você chegou ao centro da galáxia. Daqui não há mais planetas, mas o jogo ainda não acabou!</p>
+      {#if jogo.estado.conquistas.length < CONQUISTAS.length}
+        <p>Para zerar o Planet Clicker, complete <b>todas as conquistas</b>. Você já tem <b>{jogo.estado.conquistas.length} de {CONQUISTAS.length}</b>: continue colapsando e completando a árvore para chegar lá.</p>
+      {:else}
+        <p>E você já tem todas as conquistas. Parabéns!</p>
+      {/if}
       <div class="botoes"><button class="btn primario" onclick={() => (ui.modal = null)}>Continuar jogando</button></div>
     </div>
   </Modal>
