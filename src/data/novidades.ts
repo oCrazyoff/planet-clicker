@@ -15,6 +15,15 @@ export interface Atualizacao {
 
 export const NOVIDADES: Atualizacao[] = [
   {
+    versao: '2.4.1',
+    data: '2026-12-16',
+    resumo: 'A gaveta da loja no celular ficou mais simples de abrir e fechar.',
+    itens: [
+      { tipo: 'melhoria', texto: 'A alça da gaveta voltou a ser a barrinha discreta, sem ficar grudada nos botões de Itens e Upgrades' },
+      { tipo: 'melhoria', texto: 'Arrastar a alça agora só abre (para cima) ou fecha (para baixo) a gaveta, sem ela parar no meio do caminho' },
+    ],
+  },
+  {
     versao: '2.4.0',
     data: '2026-12-16',
     resumo: 'Constelações aparecem no céu! Ligue as estrelas e ganhe prêmios.',
