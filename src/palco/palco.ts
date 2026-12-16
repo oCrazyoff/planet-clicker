@@ -306,7 +306,7 @@ export class Palco {
     this.planetaAtual = indice;
     this.planeta.definir(def);
     const v = def.visual;
-    this.fundo.definirCor([hexParaNum(def.corDestaque), hexParaNum(v.atmosfera), hexParaNum(v.cores[2]), hexParaNum(def.corDestaque)]);
+    this.fundo.definirCor([hexParaNum(def.corDestaque), hexParaNum(v.atmosfera), hexParaNum(v.cores[2]), hexParaNum(def.corDestaque)], hexParaNum(def.corFundo));
   }
 
   private transicaoPlaneta(indice: number): void {
@@ -947,6 +947,7 @@ export class Palco {
   private update(dt: number): void {
     this.t += dt;
     const t = this.t;
+    this.fundo.nebulosasVivas.reduzido = this.reduzido();
     this.fundo.update(dt, t);
     this.planeta.update(t);
     if (!this.modoHorizonte && !this.itensVoando) this.itens.update(dt, t);
